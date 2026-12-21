@@ -65,8 +65,8 @@ func _build_visuals() -> void:
 	var core_sphere := SphereMesh.new()
 	core_sphere.radius = 0.24
 	core_sphere.height = 0.48
-	core_sphere.radial_segments = 16
-	core_sphere.rings = 10
+	core_sphere.radial_segments = 5
+	core_sphere.rings = 2
 	_core_mesh.mesh = core_sphere
 	_core_mesh.scale = Vector3(1.25, 0.92, 0.92)
 	_visual_root.add_child(_core_mesh)
@@ -76,8 +76,8 @@ func _build_visuals() -> void:
 	var shell_sphere := SphereMesh.new()
 	shell_sphere.radius = 0.40
 	shell_sphere.height = 0.80
-	shell_sphere.radial_segments = 16
-	shell_sphere.rings = 10
+	shell_sphere.radial_segments = 5
+	shell_sphere.rings = 2
 	_shell_mesh.mesh = shell_sphere
 	_shell_mesh.scale = Vector3(1.38, 1.0, 1.0)
 	_visual_root.add_child(_shell_mesh)
@@ -87,8 +87,8 @@ func _build_visuals() -> void:
 	var torus_a := TorusMesh.new()
 	torus_a.inner_radius = 0.34
 	torus_a.outer_radius = 0.44
-	torus_a.rings = 18
-	torus_a.ring_segments = 8
+	torus_a.rings = 6
+	torus_a.ring_segments = 4
 	_ring_a.mesh = torus_a
 	_ring_a.rotation_degrees = Vector3(25.0, 0.0, 90.0)
 	_visual_root.add_child(_ring_a)
@@ -97,8 +97,8 @@ func _build_visuals() -> void:
 	var torus_b := TorusMesh.new()
 	torus_b.inner_radius = 0.26
 	torus_b.outer_radius = 0.34
-	torus_b.rings = 16
-	torus_b.ring_segments = 8
+	torus_b.rings = 6
+	torus_b.ring_segments = 4
 	_ring_b.mesh = torus_b
 	_ring_b.rotation_degrees = Vector3(-35.0, 45.0, 75.0)
 	_visual_root.add_child(_ring_b)
@@ -202,8 +202,8 @@ func _spawn_trail_orb() -> void:
 	var sphere := SphereMesh.new()
 	sphere.radius = 0.16
 	sphere.height = 0.32
-	sphere.radial_segments = 8
-	sphere.rings = 6
+	sphere.radial_segments = 5
+	sphere.rings = 2
 	orb.mesh = sphere
 
 	var mat := StandardMaterial3D.new()
@@ -241,6 +241,8 @@ func _spawn_impact_sparks(pos: Vector3, large: bool) -> void:
 	var flash_sphere := SphereMesh.new()
 	flash_sphere.radius = 0.55 if large else 0.28
 	flash_sphere.height = flash_sphere.radius * 2.0
+	flash_sphere.radial_segments = 5
+	flash_sphere.rings = 2
 	flash.mesh = flash_sphere
 	var flash_mat := StandardMaterial3D.new()
 	flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -257,8 +259,8 @@ func _spawn_impact_sparks(pos: Vector3, large: bool) -> void:
 		var s_mesh := SphereMesh.new()
 		s_mesh.radius = randf_range(0.06, 0.13)
 		s_mesh.height = s_mesh.radius * 2.0
-		s_mesh.radial_segments = 8
-		s_mesh.rings = 5
+		s_mesh.radial_segments = 5
+		s_mesh.rings = 2
 		spark.mesh = s_mesh
 
 		var s_mat := StandardMaterial3D.new()

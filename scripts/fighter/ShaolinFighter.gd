@@ -34,9 +34,9 @@ const CHI_PROJECTILE_SCRIPT := preload("res://scripts/fighter/ChiProjectile.gd")
 const GRAVITY: float = 28.0
 const MOVE_SPEED: float = 5.4
 const DASH_SPEED: float = 12.2
-const DASH_DURATION: float = 0.20
+const DASH_DURATION: float = 0.28
 const DASH_COOLDOWN: float = 0.36
-const DODGE_IFRAME_DURATION: float = 0.16
+const DODGE_IFRAME_DURATION: float = 0.22
 const DOUBLE_TAP_WINDOW: float = 0.24
 const JUMP_VELOCITY: float = 10.6
 const STAGE_MIN_X: float = -7.5
@@ -47,6 +47,7 @@ const SPECIAL_CHI_COST: float = 40.0
 const JOY_DEADZONE: float = 0.22
 const JOY_TRIGGER_THRESHOLD: float = 0.35
 const BASE_WEAPON_RANGE: float = 1.95
+const INTRO_DURATION: float = 1.45
 
 enum State {
 	IDLE,
@@ -59,9 +60,13 @@ enum State {
 	LIGHT_3,
 	AIR_KICK,
 	HEAVY,
+	LOW_SWEEP,
+	UPPERCUT,
 	SPECIAL,
 	HITSTUN,
 	KO,
+	INTRO,
+	VICTORY,
 }
 
 # --- Combat State ---
@@ -135,6 +140,7 @@ var _right_leg: Node3D = null
 var _right_knee: Node3D = null
 var _sash_tail_a: Node3D = null
 var _sash_tail_b: Node3D = null
+var _sash_front_flap: Node3D = null
 var _block_shield: MeshInstance3D = null
 var _block_shield_mat: StandardMaterial3D = null
 var _chi_charge_aura: MeshInstance3D = null
@@ -146,6 +152,7 @@ var _contact_shadow_mat: StandardMaterial3D = null
 
 var _body_meshes: Array[MeshInstance3D] = []
 var _hit_flash_mat: StandardMaterial3D = null
+var _ps1_mat_script: Variant = null
 
 
 static func get_weapon_list() -> Array[Dictionary]:
@@ -369,7 +376,7 @@ func apply_hit(damage: float, knockback: Vector3, hitstun: float, is_heavy: bool
 
 
 func is_attacking() -> bool:
-	return _state in [State.LIGHT_1, State.LIGHT_2, State.LIGHT_3, State.AIR_KICK, State.HEAVY, State.SPECIAL]
+	return _state in [State.LIGHT_1, State.LIGHT_2, State.LIGHT_3, State.AIR_KICK, State.HEAVY, State.LOW_SWEEP, State.UPPERCUT, State.SPECIAL]
 
 
 func is_blocking() -> bool:
@@ -386,6 +393,28 @@ func is_ko() -> bool:
 
 func is_invulnerable() -> bool:
 	return _iframe_timer > 0.0
+
+
+func play_intro() -> void:
+	if _state == State.KO:
+		return
+	_state = State.INTRO
+	_state_time = 0.0
+	velocity = Vector3.ZERO
+	_queued_light = false
+	_queued_heavy = false
+	_update_facing_opponent()
+
+
+func play_victory() -> void:
+	if _state == State.KO:
+		return
+	_state = State.VICTORY
+	_state_time = 0.0
+	velocity = Vector3.ZERO
+	_queued_light = false
+	_queued_heavy = false
+	_update_facing_opponent()
 
 
 # --- Physics & Combat Loop ---
@@ -417,6 +446,7 @@ func _physics_process(delta: float) -> void:
 	var move_vec := Vector3.ZERO
 	var jump_pressed: bool = false
 	var block_held: bool = false
+	var down_held: bool = false
 	var light_pressed: bool = false
 	var heavy_pressed: bool = false
 	var special_pressed: bool = false
@@ -475,6 +505,7 @@ func _physics_process(delta: float) -> void:
 
 			jump_pressed = _action_just_pressed(prefix + "jump")
 			block_held = _action_pressed(prefix + "block")
+			down_held = _action_pressed(prefix + "down") or _action_pressed(prefix + "back")
 			light_pressed = _action_just_pressed(prefix + "light")
 			heavy_pressed = _action_just_pressed(prefix + "heavy")
 			special_pressed = _action_just_pressed(prefix + "special")
@@ -500,6 +531,9 @@ func _physics_process(delta: float) -> void:
 					ly = -1.0
 				if _joy_pressed(JOY_BUTTON_DPAD_DOWN):
 					ly = 1.0
+					down_held = true
+				if Input.get_joy_axis(joy_device, JOY_AXIS_LEFT_Y) > 0.55:
+					down_held = true
 				if absf(lx) > 0.01:
 					input_right = clampf(input_right + lx, -1.0, 1.0)
 				if absf(ly) > 0.01:
@@ -557,6 +591,10 @@ func _physics_process(delta: float) -> void:
 			_update_facing_opponent()
 			if special_pressed and chi >= SPECIAL_CHI_COST and is_on_floor():
 				_start_attack(State.SPECIAL)
+			elif (block_held or down_held) and heavy_pressed and is_on_floor():
+				_start_attack(State.UPPERCUT)
+			elif (block_held or down_held) and light_pressed and is_on_floor():
+				_start_attack(State.LOW_SWEEP)
 			elif heavy_pressed and is_on_floor():
 				_start_attack(State.HEAVY)
 			elif light_pressed:
@@ -583,6 +621,21 @@ func _physics_process(delta: float) -> void:
 				_state = State.IDLE
 				velocity.x = move_toward(velocity.x, 0.0, 28.0 * delta)
 				velocity.z = move_toward(velocity.z, 0.0, 28.0 * delta)
+
+		State.INTRO:
+			_update_facing_opponent()
+			velocity.x = move_toward(velocity.x, 0.0, 26.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 26.0 * delta)
+			if _state_time >= INTRO_DURATION:
+				_state = State.IDLE
+				_state_time = 0.0
+			elif can_act and (light_pressed or heavy_pressed or special_pressed or dodge_requested or jump_pressed or move_vec.length() > 0.2):
+				_state = State.IDLE
+				_state_time = 0.0
+
+		State.VICTORY:
+			velocity.x = move_toward(velocity.x, 0.0, 26.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 26.0 * delta)
 
 		State.DASH:
 			if not _dash_dust_spawned and _state_time >= 0.07:
@@ -735,6 +788,46 @@ func _physics_process(delta: float) -> void:
 				_state = State.IDLE if is_on_floor() else State.JUMP
 				_state_time = 0.0
 
+		State.LOW_SWEEP:
+			velocity.x = move_toward(velocity.x, 0.0, 14.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 14.0 * delta)
+			var sw_kb: float = 6.2 * w_kb
+			_process_melee_active(
+				0.14 * w_inv_spd,
+				0.30 * w_inv_spd,
+				11.0 * w_dmg,
+				2.12 * w_range_scale,
+				0.48,
+				1.05,
+				Vector3(_facing_dir.x * sw_kb, 3.2, _facing_dir.z * sw_kb),
+				0.44,
+				true,
+				14.0
+			)
+			if _state_time >= 0.48 * w_inv_spd:
+				_state = State.IDLE if is_on_floor() else State.JUMP
+				_state_time = 0.0
+
+		State.UPPERCUT:
+			velocity.x = move_toward(velocity.x, 0.0, 16.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 16.0 * delta)
+			var up_kb: float = 3.6 * w_kb
+			_process_melee_active(
+				0.13 * w_inv_spd,
+				0.28 * w_inv_spd,
+				15.0 * w_dmg,
+				1.96 * w_range_scale,
+				1.38,
+				0.94,
+				Vector3(_facing_dir.x * up_kb, 8.6, _facing_dir.z * up_kb),
+				0.52,
+				true,
+				16.0
+			)
+			if _state_time >= 0.52 * w_inv_spd:
+				_state = State.IDLE if is_on_floor() else State.JUMP
+				_state_time = 0.0
+
 		State.SPECIAL:
 			velocity.x = move_toward(velocity.x, 0.0, 22.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 22.0 * delta)
@@ -829,6 +922,16 @@ func _start_attack(new_state: State) -> void:
 		State.HEAVY:
 			velocity.x = _facing_dir.x * 5.2
 			velocity.z = _facing_dir.z * 5.2
+		State.LOW_SWEEP:
+			velocity.x = _facing_dir.x * 4.8
+			velocity.z = _facing_dir.z * 4.8
+			_spawn_dust_puff(global_position, -_facing_dir, 0.9)
+		State.UPPERCUT:
+			velocity.x = _facing_dir.x * 3.8
+			velocity.z = _facing_dir.z * 3.8
+			if is_on_floor():
+				velocity.y = 6.2
+			_spawn_dust_puff(global_position, Vector3.ZERO, 1.1)
 		State.SPECIAL:
 			chi = maxf(0.0, chi - SPECIAL_CHI_COST)
 			chi_changed.emit(player_id, chi, max_chi)
@@ -965,110 +1068,123 @@ func _action_just_pressed(action_name: String) -> bool:
 	return InputMap.has_action(action_name) and Input.is_action_just_pressed(action_name)
 
 
-# --- Procedural 3D Articulated Shaolin Monk Visual Rig ---
+# --- Procedural 3D Angular PS1 Shaolin Monk Visual Rig ---
 
 func _build_visual_rig() -> void:
+	if ResourceLoader.exists("res://scripts/fx/PS1Materials.gd"):
+		_ps1_mat_script = load("res://scripts/fx/PS1Materials.gd")
+
 	_hit_flash_mat = StandardMaterial3D.new()
 	_hit_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_hit_flash_mat.albedo_color = Color(1.0, 0.98, 0.92)
 
-	var robe_mat := _make_mat(robe_color, 0.78)
-	var sash_mat := _make_mat(sash_color, 0.72)
-	var skin_mat := _make_mat(Color(0.88, 0.68, 0.52), 0.62)
-	var cream_mat := _make_mat(Color(0.92, 0.87, 0.75), 0.82)
-	var shoe_mat := _make_mat(Color(0.14, 0.12, 0.11), 0.75)
-	var bead_mat := _make_mat(Color(0.36, 0.20, 0.10), 0.45)
-	var eye_mat := _make_mat(Color(0.08, 0.07, 0.06), 0.3)
+	var robe_mat := _make_mat(robe_color, 0.88)
+	var robe_dark_mat := _make_mat(robe_color.darkened(0.18), 0.90)
+	var sash_mat := _make_mat(sash_color, 0.82)
+	var skin_mat := _make_mat(Color(0.86, 0.65, 0.48), 0.74)
+	var cream_mat := _make_mat(Color(0.92, 0.87, 0.75), 0.88)
+	var shoe_mat := _make_mat(Color(0.12, 0.10, 0.09), 0.86)
+	var bead_mat := _make_mat(Color(0.36, 0.20, 0.10), 0.62)
+	var eye_mat := _make_mat(Color(0.08, 0.07, 0.06), 0.50)
 
 	_visual_root = Node3D.new()
 	_visual_root.name = "VisualRoot"
 	add_child(_visual_root)
 
-	# Hips root
+	# Hips root (pivot for stance height, sway, spin kicks & 360° dodge roll)
 	_hips = Node3D.new()
 	_hips.name = "Hips"
-	_hips.position = Vector3(0.0, 0.88, 0.0)
+	_hips.position = Vector3(0.0, 0.86, 0.0)
 	_visual_root.add_child(_hips)
 
-	# Flowing Shaolin robe skirt
-	var skirt := _add_cylinder(_hips, "RobeSkirt", 0.21, 0.32, 0.42, robe_mat, Vector3(0.0, -0.10, 0.0))
-	skirt.scale = Vector3(0.92, 1.0, 1.12)
+	# Angular flared Shaolin kung-fu robe skirt / pelvis block
+	_add_prism(_hips, "RobeSkirt", 0.56, 0.66, 0.40, 0.46, 0.38, 6, robe_dark_mat, Vector3(0.0, -0.09, 0.0))
 
-	# Sash belt
-	var belt := _add_cylinder(_hips, "SashBelt", 0.245, 0.255, 0.11, sash_mat, Vector3(0.0, 0.06, 0.0))
-	belt.scale = Vector3(0.95, 1.0, 1.15)
+	# Thick angular crimson sash belt
+	_add_prism(_hips, "SashBelt", 0.44, 0.52, 0.45, 0.53, 0.13, 6, sash_mat, Vector3(0.0, 0.06, 0.0))
 
-	# Swaying sash tails
+	# Front hanging angular cloth sash flap
+	_sash_front_flap = Node3D.new()
+	_sash_front_flap.name = "SashFrontFlap"
+	_sash_front_flap.position = Vector3(0.22, 0.04, 0.0)
+	_hips.add_child(_sash_front_flap)
+	_add_prism(_sash_front_flap, "FrontFlapMesh", 0.04, 0.14, 0.05, 0.20, 0.34, 4, sash_mat, Vector3(0.02, -0.17, 0.0))
+
+	# Swaying angular side/back sash tails
 	_sash_tail_a = Node3D.new()
-	_sash_tail_a.position = Vector3(-0.20, 0.05, 0.12)
+	_sash_tail_a.name = "SashTailA"
+	_sash_tail_a.position = Vector3(-0.21, 0.05, 0.14)
 	_hips.add_child(_sash_tail_a)
-	_add_box(_sash_tail_a, "SashTailA", Vector3(0.05, 0.34, 0.09), sash_mat, Vector3(-0.02, -0.17, 0.0))
+	_add_prism(_sash_tail_a, "SashTailAMesh", 0.045, 0.09, 0.035, 0.13, 0.36, 4, sash_mat, Vector3(-0.03, -0.18, 0.0))
 
 	_sash_tail_b = Node3D.new()
-	_sash_tail_b.position = Vector3(-0.20, 0.05, -0.10)
+	_sash_tail_b.name = "SashTailB"
+	_sash_tail_b.position = Vector3(-0.21, 0.05, -0.12)
 	_hips.add_child(_sash_tail_b)
-	_add_box(_sash_tail_b, "SashTailB", Vector3(0.045, 0.28, 0.08), sash_mat, Vector3(-0.02, -0.14, 0.0))
+	_add_prism(_sash_tail_b, "SashTailBMesh", 0.042, 0.08, 0.032, 0.11, 0.30, 4, sash_mat, Vector3(-0.03, -0.15, 0.0))
 
-	# Torso
+	# Broad V-Tapered Angular Torso (Wu-Tang / Tekken 3 silhouette!)
 	_torso = Node3D.new()
 	_torso.name = "Torso"
-	_torso.position = Vector3(0.0, 0.08, 0.0)
+	_torso.position = Vector3(0.0, 0.09, 0.0)
 	_hips.add_child(_torso)
 
-	var chest := _add_cylinder(_torso, "Chest", 0.26, 0.21, 0.50, robe_mat, Vector3(0.0, 0.25, 0.0))
-	chest.scale = Vector3(0.86, 1.0, 1.18)
+	# 6-sided muscular V-tapered chest (cinched waist -> wide chest/back)
+	_add_prism(_torso, "Chest", 0.38, 0.44, 0.50, 0.68, 0.52, 6, robe_mat, Vector3(0.0, 0.26, 0.0))
+	# Broad angular trapezius/collar wedge bridging shoulders
+	_add_prism(_torso, "UpperShoulderBar", 0.44, 0.66, 0.34, 0.58, 0.11, 6, robe_dark_mat, Vector3(0.0, 0.49, 0.0))
 
-	# Inner tunic collar & crossed Shaolin sash lapels
-	_add_box(_torso, "InnerTunic", Vector3(0.06, 0.24, 0.16), cream_mat, Vector3(0.20, 0.39, 0.0))
-	var lapel_l := _add_box(_torso, "LapelL", Vector3(0.05, 0.32, 0.065), sash_mat, Vector3(0.215, 0.33, -0.075))
-	lapel_l.rotation_degrees = Vector3(26.0, 0.0, 0.0)
-	var lapel_r := _add_box(_torso, "LapelR", Vector3(0.05, 0.32, 0.065), sash_mat, Vector3(0.215, 0.33, 0.075))
-	lapel_r.rotation_degrees = Vector3(-26.0, 0.0, 0.0)
+	# Inner tunic collar & crisp crossed Shaolin lapels
+	_add_box(_torso, "InnerTunic", Vector3(0.07, 0.26, 0.18), cream_mat, Vector3(0.22, 0.39, 0.0))
+	var lapel_l := _add_box(_torso, "LapelL", Vector3(0.06, 0.34, 0.075), sash_mat, Vector3(0.235, 0.34, -0.08))
+	lapel_l.rotation_degrees = Vector3(28.0, 0.0, 0.0)
+	var lapel_r := _add_box(_torso, "LapelR", Vector3(0.06, 0.34, 0.075), sash_mat, Vector3(0.235, 0.34, 0.08))
+	lapel_r.rotation_degrees = Vector3(-28.0, 0.0, 0.0)
 
-	# Wooden prayer bead necklace
+	# Angular low-poly wooden prayer bead necklace (6-sided faceted chunks, zero spheres)
 	var beads_root := Node3D.new()
 	beads_root.name = "PrayerBeads"
-	beads_root.position = Vector3(0.03, 0.44, 0.0)
+	beads_root.position = Vector3(0.04, 0.44, 0.0)
 	beads_root.rotation_degrees = Vector3(0.0, 0.0, -32.0)
 	_torso.add_child(beads_root)
-	var bead_count: int = 12
+	var bead_count: int = 10
 	for i in range(bead_count):
 		var a: float = (float(i) / float(bead_count)) * TAU
-		var r_bead: float = 0.048 if i == 0 else 0.034
-		var b_pos := Vector3(cos(a) * 0.21, 0.0, sin(a) * 0.21)
-		_add_sphere(beads_root, "Bead_%d" % i, r_bead, bead_mat, b_pos)
+		var bw: float = 0.082 if i == 0 else 0.058
+		var b_pos := Vector3(cos(a) * 0.23, 0.0, sin(a) * 0.24)
+		var bead := _add_prism(beads_root, "Bead_%d" % i, bw, bw, bw, bw, bw * 0.85, 6, bead_mat, b_pos)
+		bead.rotation_degrees = Vector3(float(i) * 19.0, float(i) * 37.0, 0.0)
 
-	# Head
+	# Faceted Angular Head (NO round ball head!)
 	_head = Node3D.new()
 	_head.name = "Head"
 	_head.position = Vector3(0.0, 0.56, 0.0)
 	_torso.add_child(_head)
 
-	var skull := _add_sphere(_head, "Skull", 0.175, skin_mat, Vector3(0.0, 0.13, 0.0))
-	skull.scale = Vector3(1.0, 1.08, 0.96)
+	# Thick angular neck
+	_add_prism(_head, "Neck", 0.17, 0.18, 0.145, 0.155, 0.12, 6, skin_mat, Vector3(0.0, 0.01, 0.0))
+	# Chiseled 6-sided cranium
+	_add_prism(_head, "Skull", 0.30, 0.28, 0.27, 0.25, 0.20, 6, skin_mat, Vector3(0.0, 0.20, 0.0))
+	# Sharp tapered jaw wedge
+	_add_prism(_head, "Jaw", 0.17, 0.15, 0.29, 0.27, 0.12, 6, skin_mat, Vector3(0.03, 0.075, 0.0))
+	# Angular nose ridge
+	_add_prism(_head, "Nose", 0.05, 0.045, 0.025, 0.035, 0.07, 4, skin_mat, Vector3(0.165, 0.125, 0.0))
 
-	# Neck
-	_add_cylinder(_head, "Neck", 0.075, 0.088, 0.12, skin_mat, Vector3(0.0, 0.0, 0.0))
+	# Dark angular brow ridge & fierce slit eyes
+	_add_box(_head, "BrowRidge", Vector3(0.07, 0.036, 0.22), eye_mat, Vector3(0.148, 0.182, 0.0))
+	_add_box(_head, "LeftEye", Vector3(0.03, 0.022, 0.052), eye_mat, Vector3(0.152, 0.148, -0.056))
+	_add_box(_head, "RightEye", Vector3(0.03, 0.022, 0.052), eye_mat, Vector3(0.152, 0.148, 0.056))
 
-	# Focused brow band
-	var band := _add_cylinder(_head, "BrowBand", 0.178, 0.178, 0.048, sash_mat, Vector3(0.0, 0.195, 0.0))
-	band.scale = Vector3(1.02, 1.0, 0.98)
-	var knot_a := _add_box(_head, "BandTailA", Vector3(0.14, 0.035, 0.04), sash_mat, Vector3(-0.21, 0.16, 0.03))
-	knot_a.rotation_degrees = Vector3(0.0, 12.0, 28.0)
-	var knot_b := _add_box(_head, "BandTailB", Vector3(0.12, 0.032, 0.04), sash_mat, Vector3(-0.20, 0.14, -0.03))
-	knot_b.rotation_degrees = Vector3(0.0, -12.0, 42.0)
+	# Angular low-poly ears
+	_add_prism(_head, "LeftEar", 0.05, 0.04, 0.06, 0.05, 0.09, 4, skin_mat, Vector3(-0.01, 0.14, -0.155))
+	_add_prism(_head, "RightEar", 0.05, 0.04, 0.06, 0.05, 0.09, 4, skin_mat, Vector3(-0.01, 0.14, 0.155))
 
-	# Eyes & determined brows
-	_add_sphere(_head, "LeftEye", 0.02, eye_mat, Vector3(0.155, 0.145, -0.058))
-	_add_sphere(_head, "RightEye", 0.02, eye_mat, Vector3(0.155, 0.145, 0.058))
-	var brow_l := _add_box(_head, "LeftBrow", Vector3(0.02, 0.016, 0.055), eye_mat, Vector3(0.16, 0.172, -0.058))
-	brow_l.rotation_degrees = Vector3(18.0, 0.0, 0.0)
-	var brow_r := _add_box(_head, "RightBrow", Vector3(0.02, 0.016, 0.055), eye_mat, Vector3(0.16, 0.172, 0.058))
-	brow_r.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-
-	# Ears
-	_add_sphere(_head, "LeftEar", 0.04, skin_mat, Vector3(-0.01, 0.13, -0.165))
-	_add_sphere(_head, "RightEar", 0.04, skin_mat, Vector3(-0.01, 0.13, 0.165))
+	# Faceted cloth headband + angular tails
+	_add_prism(_head, "BrowBand", 0.315, 0.295, 0.31, 0.29, 0.056, 6, sash_mat, Vector3(0.0, 0.215, 0.0))
+	var knot_a := _add_prism(_head, "BandTailA", 0.16, 0.045, 0.06, 0.03, 0.036, 4, sash_mat, Vector3(-0.21, 0.175, 0.04))
+	knot_a.rotation_degrees = Vector3(0.0, 14.0, 26.0)
+	var knot_b := _add_prism(_head, "BandTailB", 0.14, 0.042, 0.05, 0.028, 0.034, 4, sash_mat, Vector3(-0.20, 0.145, -0.04))
+	knot_b.rotation_degrees = Vector3(0.0, -14.0, 40.0)
 
 	# Chi Aura Materials
 	_left_aura_mat = StandardMaterial3D.new()
@@ -1083,95 +1199,96 @@ func _build_visual_rig() -> void:
 	_right_aura_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_right_aura_mat.albedo_color = Color(chi_color.r, chi_color.g, chi_color.b, 0.0)
 
-	# Left Arm
+	# --- Left Arm: LeftShoulder -> LeftUpperArm -> LeftElbow -> LeftForearm -> LeftHandSocket ---
 	_left_arm = Node3D.new()
-	_left_arm.name = "LeftArm"
-	_left_arm.position = Vector3(0.0, 0.44, -0.29)
+	_left_arm.name = "LeftShoulder"
+	_left_arm.position = Vector3(0.0, 0.45, -0.34)
 	_torso.add_child(_left_arm)
-	_add_sphere(_left_arm, "LShoulder", 0.105, robe_mat, Vector3.ZERO)
-	_add_cylinder(_left_arm, "LUpperArm", 0.088, 0.075, 0.28, robe_mat, Vector3(0.0, -0.14, 0.0))
+	_add_prism(_left_arm, "LDeltoidCap", 0.21, 0.21, 0.16, 0.17, 0.14, 6, robe_mat, Vector3(0.0, 0.01, 0.0))
+	_add_prism(_left_arm, "LeftUpperArm", 0.16, 0.16, 0.19, 0.19, 0.28, 6, robe_mat, Vector3(0.0, -0.14, 0.0))
 
 	_left_elbow = Node3D.new()
 	_left_elbow.name = "LeftElbow"
 	_left_elbow.position = Vector3(0.0, -0.28, 0.0)
 	_left_arm.add_child(_left_elbow)
-	_add_cylinder(_left_elbow, "LForearm", 0.068, 0.056, 0.26, skin_mat, Vector3(0.0, -0.13, 0.0))
-	_add_cylinder(_left_elbow, "LWristWrap", 0.066, 0.064, 0.09, cream_mat, Vector3(0.0, -0.21, 0.0))
-	_add_sphere(_left_elbow, "LeftFist", 0.082, skin_mat, Vector3(0.0, -0.29, 0.0))
+	_add_prism(_left_elbow, "LeftForearm", 0.125, 0.125, 0.155, 0.155, 0.26, 6, skin_mat, Vector3(0.0, -0.13, 0.0))
+	_add_prism(_left_elbow, "LWristWrap", 0.138, 0.138, 0.142, 0.142, 0.105, 6, cream_mat, Vector3(0.0, -0.21, 0.0))
+	# Chunky blocky square fist
+	_add_box(_left_elbow, "LeftFist", Vector3(0.145, 0.135, 0.135), skin_mat, Vector3(0.01, -0.30, 0.0))
 	_left_hand_socket = Node3D.new()
 	_left_hand_socket.name = "LeftHandSocket"
-	_left_hand_socket.position = Vector3(0.0, -0.29, 0.0)
+	_left_hand_socket.position = Vector3(0.01, -0.30, 0.0)
 	_left_elbow.add_child(_left_hand_socket)
-	_left_chi_aura = _add_sphere_fx(_left_elbow, "LeftChiAura", 0.18, _left_aura_mat, Vector3(0.0, -0.29, 0.0))
+	_left_chi_aura = _add_prism_fx(_left_elbow, "LeftChiAura", 0.04, 0.04, 0.34, 0.34, 0.36, 4, _left_aura_mat, Vector3(0.01, -0.30, 0.0))
 
-	# Right Arm
+	# --- Right Arm: RightShoulder -> RightUpperArm -> RightElbow -> RightForearm -> RightHandSocket ---
 	_right_arm = Node3D.new()
-	_right_arm.name = "RightArm"
-	_right_arm.position = Vector3(0.0, 0.44, 0.29)
+	_right_arm.name = "RightShoulder"
+	_right_arm.position = Vector3(0.0, 0.45, 0.34)
 	_torso.add_child(_right_arm)
-	_add_sphere(_right_arm, "RShoulder", 0.105, robe_mat, Vector3.ZERO)
-	_add_cylinder(_right_arm, "RUpperArm", 0.088, 0.075, 0.28, robe_mat, Vector3(0.0, -0.14, 0.0))
+	_add_prism(_right_arm, "RDeltoidCap", 0.21, 0.21, 0.16, 0.17, 0.14, 6, robe_mat, Vector3(0.0, 0.01, 0.0))
+	_add_prism(_right_arm, "RightUpperArm", 0.16, 0.16, 0.19, 0.19, 0.28, 6, robe_mat, Vector3(0.0, -0.14, 0.0))
 
 	_right_elbow = Node3D.new()
 	_right_elbow.name = "RightElbow"
 	_right_elbow.position = Vector3(0.0, -0.28, 0.0)
 	_right_arm.add_child(_right_elbow)
-	_add_cylinder(_right_elbow, "RForearm", 0.068, 0.056, 0.26, skin_mat, Vector3(0.0, -0.13, 0.0))
-	_add_cylinder(_right_elbow, "RWristWrap", 0.066, 0.064, 0.09, cream_mat, Vector3(0.0, -0.21, 0.0))
-	_add_sphere(_right_elbow, "RightFist", 0.082, skin_mat, Vector3(0.0, -0.29, 0.0))
+	_add_prism(_right_elbow, "RightForearm", 0.125, 0.125, 0.155, 0.155, 0.26, 6, skin_mat, Vector3(0.0, -0.13, 0.0))
+	_add_prism(_right_elbow, "RWristWrap", 0.138, 0.138, 0.142, 0.142, 0.105, 6, cream_mat, Vector3(0.0, -0.21, 0.0))
+	# Chunky blocky square fist
+	_add_box(_right_elbow, "RightFist", Vector3(0.145, 0.135, 0.135), skin_mat, Vector3(0.01, -0.30, 0.0))
 	_right_hand_socket = Node3D.new()
 	_right_hand_socket.name = "RightHandSocket"
-	_right_hand_socket.position = Vector3(0.0, -0.29, 0.0)
+	_right_hand_socket.position = Vector3(0.01, -0.30, 0.0)
 	_right_elbow.add_child(_right_hand_socket)
-	_right_chi_aura = _add_sphere_fx(_right_elbow, "RightChiAura", 0.18, _right_aura_mat, Vector3(0.0, -0.29, 0.0))
+	_right_chi_aura = _add_prism_fx(_right_elbow, "RightChiAura", 0.04, 0.04, 0.34, 0.34, 0.36, 4, _right_aura_mat, Vector3(0.01, -0.30, 0.0))
 
-	# Left Leg
+	# --- Left Leg: LeftHip -> LeftThigh -> LeftKnee -> LeftShin -> LeftFoot ---
 	_left_leg = Node3D.new()
-	_left_leg.name = "LeftLeg"
-	_left_leg.position = Vector3(0.0, -0.04, -0.14)
+	_left_leg.name = "LeftHip"
+	_left_leg.position = Vector3(0.0, -0.04, -0.165)
 	_hips.add_child(_left_leg)
-	_add_cylinder(_left_leg, "LThigh", 0.125, 0.105, 0.40, robe_mat, Vector3(0.0, -0.20, 0.0))
+	_add_prism(_left_leg, "LeftThigh", 0.22, 0.24, 0.27, 0.29, 0.40, 6, robe_mat, Vector3(0.0, -0.20, 0.0))
 
 	_left_knee = Node3D.new()
 	_left_knee.name = "LeftKnee"
 	_left_knee.position = Vector3(0.0, -0.40, 0.0)
 	_left_leg.add_child(_left_knee)
-	_add_cylinder(_left_knee, "LShinWrap", 0.082, 0.068, 0.36, cream_mat, Vector3(0.0, -0.18, 0.0))
-	_add_cylinder(_left_knee, "LAnkleBand", 0.078, 0.074, 0.06, sash_mat, Vector3(0.0, -0.31, 0.0))
-	_add_box(_left_knee, "LeftShoe", Vector3(0.24, 0.09, 0.12), shoe_mat, Vector3(0.06, -0.39, 0.0))
+	_add_prism(_left_knee, "LeftShin", 0.15, 0.15, 0.185, 0.185, 0.36, 6, cream_mat, Vector3(0.0, -0.18, 0.0))
+	_add_prism(_left_knee, "LAnkleBand", 0.16, 0.16, 0.168, 0.168, 0.068, 6, sash_mat, Vector3(0.0, -0.31, 0.0))
+	_add_prism(_left_knee, "LeftFoot", 0.27, 0.14, 0.20, 0.125, 0.095, 4, shoe_mat, Vector3(0.06, -0.39, 0.0))
 
-	# Right Leg
+	# --- Right Leg: RightHip -> RightThigh -> RightKnee -> RightShin -> RightFoot ---
 	_right_leg = Node3D.new()
-	_right_leg.name = "RightLeg"
-	_right_leg.position = Vector3(0.0, -0.04, 0.14)
+	_right_leg.name = "RightHip"
+	_right_leg.position = Vector3(0.0, -0.04, 0.165)
 	_hips.add_child(_right_leg)
-	_add_cylinder(_right_leg, "RThigh", 0.125, 0.105, 0.40, robe_mat, Vector3(0.0, -0.20, 0.0))
+	_add_prism(_right_leg, "RightThigh", 0.22, 0.24, 0.27, 0.29, 0.40, 6, robe_mat, Vector3(0.0, -0.20, 0.0))
 
 	_right_knee = Node3D.new()
 	_right_knee.name = "RightKnee"
 	_right_knee.position = Vector3(0.0, -0.40, 0.0)
 	_right_leg.add_child(_right_knee)
-	_add_cylinder(_right_knee, "RShinWrap", 0.082, 0.068, 0.36, cream_mat, Vector3(0.0, -0.18, 0.0))
-	_add_cylinder(_right_knee, "RAnkleBand", 0.078, 0.074, 0.06, sash_mat, Vector3(0.0, -0.31, 0.0))
-	_add_box(_right_knee, "RightShoe", Vector3(0.24, 0.09, 0.12), shoe_mat, Vector3(0.06, -0.39, 0.0))
+	_add_prism(_right_knee, "RightShin", 0.15, 0.15, 0.185, 0.185, 0.36, 6, cream_mat, Vector3(0.0, -0.18, 0.0))
+	_add_prism(_right_knee, "RAnkleBand", 0.16, 0.16, 0.168, 0.168, 0.068, 6, sash_mat, Vector3(0.0, -0.31, 0.0))
+	_add_prism(_right_knee, "RightFoot", 0.27, 0.14, 0.20, 0.125, 0.095, 4, shoe_mat, Vector3(0.06, -0.39, 0.0))
 
-	# Golden translucent Chi Block Shield
+	# Angular low-poly Chi Block Shield (faceted 6-sided prism barrier)
 	_block_shield_mat = StandardMaterial3D.new()
 	_block_shield_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_block_shield_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_block_shield_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_block_shield_mat.albedo_color = Color(chi_color.r, chi_color.g, chi_color.b, 0.34)
-	_block_shield = _add_sphere_fx(_visual_root, "BlockShield", 0.68, _block_shield_mat, Vector3(0.32, 1.08, 0.0))
-	_block_shield.scale = Vector3(0.62, 1.25, 1.05)
+	_block_shield = _add_prism_fx(_visual_root, "BlockShield", 0.56, 1.02, 0.56, 1.02, 1.56, 6, _block_shield_mat, Vector3(0.32, 1.04, 0.0))
 	_block_shield.visible = false
 
-	# Heavy / Special Chi Charge Aura
+	# Angular Heavy / Special Chi Charge Aura
 	_chi_charge_mat = StandardMaterial3D.new()
 	_chi_charge_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_chi_charge_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_chi_charge_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_chi_charge_mat.albedo_color = Color(chi_color.r, chi_color.g, chi_color.b, 0.32)
-	_chi_charge_aura = _add_sphere_fx(_torso, "ChiChargeAura", 0.56, _chi_charge_mat, Vector3(0.18, 0.25, 0.0))
+	_chi_charge_aura = _add_prism_fx(_torso, "ChiChargeAura", 0.34, 0.34, 1.08, 1.08, 1.15, 6, _chi_charge_mat, Vector3(0.18, 0.25, 0.0))
 	_chi_charge_aura.visible = false
 
 	# Grounded contact shadow disc (tracks fighter X/Z at y = 0.015)
@@ -1181,12 +1298,7 @@ func _build_visual_rig() -> void:
 	_contact_shadow_mat.albedo_color = Color(0.05, 0.03, 0.02, 0.42)
 	_contact_shadow = MeshInstance3D.new()
 	_contact_shadow.name = "ContactShadow"
-	var shadow_cyl := CylinderMesh.new()
-	shadow_cyl.top_radius = 0.54
-	shadow_cyl.bottom_radius = 0.54
-	shadow_cyl.height = 0.01
-	shadow_cyl.radial_segments = 16
-	_contact_shadow.mesh = shadow_cyl
+	_contact_shadow.mesh = _make_faceted_prism(1.08, 1.08, 1.08, 1.08, 0.012, 8)
 	_contact_shadow.material_override = _contact_shadow_mat
 	_contact_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_contact_shadow.top_level = true
@@ -1306,7 +1418,7 @@ func _build_guandao() -> Node3D:
 	return root
 
 
-# --- Procedural State Animations ---
+# --- Procedural State Animations (17 Distinct Martial Arts States!) ---
 
 func _process(delta: float) -> void:
 	_anim_time += delta
@@ -1317,19 +1429,19 @@ func _process(delta: float) -> void:
 	var target_yaw: float = atan2(-_facing_dir.z, _facing_dir.x)
 	_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, minf(1.0, delta * 22.0))
 
-	# Default target pose
-	var hips_pos := Vector3(0.0, 0.88, 0.0)
+	# Default target pose (wide low Shaolin guard)
+	var hips_pos := Vector3(0.0, 0.80, 0.0)
 	var hips_rot := Vector3.ZERO
 	var torso_rot := Vector3.ZERO
 	var head_rot := Vector3.ZERO
-	var l_arm_rot := Vector3(0.0, 0.0, 0.55)
-	var l_elb_rot := Vector3(0.0, 0.0, 1.15)
-	var r_arm_rot := Vector3(0.0, 0.0, 0.92)
-	var r_elb_rot := Vector3(0.0, 0.0, 1.05)
-	var l_leg_rot := Vector3(0.0, 0.0, -0.18)
-	var l_knee_rot := Vector3(0.0, 0.0, -0.18)
-	var r_leg_rot := Vector3(0.0, 0.0, 0.22)
-	var r_knee_rot := Vector3(0.0, 0.0, -0.22)
+	var l_arm_rot := Vector3(-0.22, 0.0, 0.78)
+	var l_elb_rot := Vector3(0.0, 0.0, 1.32)
+	var r_arm_rot := Vector3(0.22, 0.0, 1.12)
+	var r_elb_rot := Vector3(0.0, 0.0, 1.18)
+	var l_leg_rot := Vector3(0.0, 0.0, -0.34)
+	var l_knee_rot := Vector3(0.0, 0.0, -0.42)
+	var r_leg_rot := Vector3(0.0, 0.0, 0.36)
+	var r_knee_rot := Vector3(0.0, 0.0, -0.44)
 
 	var l_aura: float = 0.0
 	var r_aura: float = 0.0
@@ -1337,78 +1449,163 @@ func _process(delta: float) -> void:
 	var show_charge: bool = false
 	var charge_scale: float = 1.0
 	var blend: float = 16.0
+	var snap_hips_rot: bool = false
 
 	match _state:
 		State.IDLE:
-			var b: float = sin(_anim_time * 4.2)
-			hips_pos.y = 0.84 + b * 0.025
-			torso_rot = Vector3(0.0, -0.22, -0.06 + b * 0.02)
-			head_rot = Vector3(0.0, 0.18, 0.05)
-			l_arm_rot = Vector3(-0.18, 0.0, 0.72 + b * 0.06)
-			l_elb_rot = Vector3(0.0, 0.0, 1.25)
-			r_arm_rot = Vector3(0.18, 0.0, 1.08 - b * 0.05)
-			r_elb_rot = Vector3(0.0, 0.0, 1.12)
-			l_leg_rot = Vector3(0.0, 0.0, -0.26)
-			l_knee_rot = Vector3(0.0, 0.0, -0.28)
-			r_leg_rot = Vector3(0.0, 0.0, 0.30)
-			r_knee_rot = Vector3(0.0, 0.0, -0.32)
+			# Wide low martial arts guard idle (Wu-Tang PS1 stance!)
+			var b: float = sin(_anim_time * 4.4)
+			hips_pos.y = 0.76 + b * 0.028
+			torso_rot = Vector3(0.0, -0.26, -0.09 + b * 0.025)
+			head_rot = Vector3(0.0, 0.22, 0.07)
+			l_arm_rot = Vector3(-0.28, 0.12, 0.82 + b * 0.07)
+			l_elb_rot = Vector3(0.0, 0.0, 1.36 - b * 0.04)
+			r_arm_rot = Vector3(0.26, -0.10, 1.16 - b * 0.06)
+			r_elb_rot = Vector3(0.0, 0.0, 1.18 + b * 0.04)
+			l_leg_rot = Vector3(0.10, 0.0, -0.38)
+			l_knee_rot = Vector3(0.0, 0.0, -0.48)
+			r_leg_rot = Vector3(-0.10, 0.0, 0.42)
+			r_knee_rot = Vector3(0.0, 0.0, -0.52)
+
+		State.INTRO:
+			# Classic Shaolin salute: fist-into-open-palm bow
+			var p: float = clampf(_state_time / INTRO_DURATION, 0.0, 1.0)
+			var salute: float = sin(p * PI)
+			hips_pos.y = 0.82 - salute * 0.08
+			torso_rot = Vector3(0.0, 0.0, -0.36 * salute)
+			head_rot = Vector3(0.0, 0.0, -0.16 * salute)
+			l_arm_rot = Vector3(-0.56 * salute, 0.34 * salute, lerpf(0.75, 1.32, salute))
+			l_elb_rot = Vector3(0.0, 0.0, lerpf(1.25, 1.48, salute))
+			r_arm_rot = Vector3(0.56 * salute, -0.34 * salute, lerpf(1.05, 1.36, salute))
+			r_elb_rot = Vector3(0.0, 0.0, lerpf(1.15, 1.48, salute))
+			l_leg_rot = Vector3(0.0, 0.0, -0.18 - 0.14 * salute)
+			l_knee_rot = Vector3(0.0, 0.0, -0.22 - 0.22 * salute)
+			r_leg_rot = Vector3(0.0, 0.0, 0.20 + 0.14 * salute)
+			r_knee_rot = Vector3(0.0, 0.0, -0.24 - 0.22 * salute)
+			l_aura = 0.35 * salute
+			r_aura = 0.35 * salute
+			blend = 14.0
+
+		State.VICTORY:
+			# Dramatic deep horse stance + raised weapon/fist salute!
+			var p: float = minf(1.0, _state_time / 0.45)
+			var pulse: float = sin(_anim_time * 5.0) * 0.04
+			hips_pos.y = lerpf(0.82, 0.68 + pulse, p)
+			torso_rot = Vector3(0.0, 0.18 * p, 0.08 * p)
+			head_rot = Vector3(0.0, -0.14 * p, -0.06 * p)
+			l_arm_rot = Vector3(-0.42 * p, 0.0, -0.38 * p)
+			l_elb_rot = Vector3(0.0, 0.0, 1.42)
+			r_arm_rot = Vector3(0.18 * p, 0.0, 2.75 * p + pulse)
+			r_elb_rot = Vector3(0.0, 0.0, 0.24)
+			l_leg_rot = Vector3(0.28 * p, 0.0, -0.44 * p)
+			l_knee_rot = Vector3(0.0, 0.0, -0.68 * p)
+			r_leg_rot = Vector3(-0.28 * p, 0.0, 0.44 * p)
+			r_knee_rot = Vector3(0.0, 0.0, -0.68 * p)
+			show_charge = true
+			charge_scale = 0.92 + pulse * 1.5
+			r_aura = 0.92
+			l_aura = 0.48
+			blend = 12.0
 
 		State.WALK:
-			var s: float = sin(_anim_time * 11.5)
-			hips_pos.y = 0.85 + absf(s) * 0.045
-			torso_rot = Vector3(0.0, -0.18, -0.14)
-			head_rot = Vector3(0.0, 0.14, 0.10)
-			l_arm_rot = Vector3(-0.15, 0.0, 0.65 - s * 0.32)
-			l_elb_rot = Vector3(0.0, 0.0, 1.18)
-			r_arm_rot = Vector3(0.15, 0.0, 0.92 + s * 0.32)
-			r_elb_rot = Vector3(0.0, 0.0, 1.08)
-			l_leg_rot = Vector3(0.0, 0.0, s * 0.56)
-			l_knee_rot = Vector3(0.0, 0.0, -maxf(0.08, -s * 0.55))
-			r_leg_rot = Vector3(0.0, 0.0, -s * 0.56)
-			r_knee_rot = Vector3(0.0, 0.0, -maxf(0.08, s * 0.55))
+			# Distinct Forward Walk / Backstep / Left-Strafe / Right-Strafe footwork!
+			var right_dir := _facing_dir.cross(Vector3.UP).normalized()
+			var fwd_spd: float = velocity.dot(_facing_dir)
+			var lat_spd: float = velocity.dot(right_dir)
+			var s: float = sin(_anim_time * 12.0)
+
+			if absf(lat_spd) > absf(fwd_spd) * 1.15:
+				# Left / Right Strafe sidestep shuffle
+				var side_sign: float = 1.0 if lat_spd > 0.0 else -1.0
+				hips_pos.y = 0.74 + absf(s) * 0.055
+				hips_rot = Vector3(0.12 * side_sign, -0.22 * side_sign, 0.0)
+				torso_rot = Vector3(-0.10 * side_sign, 0.18 * side_sign, -0.10)
+				head_rot = Vector3(0.0, 0.05, 0.08)
+				l_arm_rot = Vector3(-0.34, 0.0, 0.85 + s * 0.24)
+				l_elb_rot = Vector3(0.0, 0.0, 1.32)
+				r_arm_rot = Vector3(0.34, 0.0, 1.08 - s * 0.24)
+				r_elb_rot = Vector3(0.0, 0.0, 1.24)
+				l_leg_rot = Vector3(s * 0.48 * side_sign, 0.0, -0.28)
+				l_knee_rot = Vector3(0.0, 0.0, -0.45 - maxf(0.0, s) * 0.28)
+				r_leg_rot = Vector3(-s * 0.48 * side_sign, 0.0, 0.30)
+				r_knee_rot = Vector3(0.0, 0.0, -0.45 - maxf(0.0, -s) * 0.28)
+			elif fwd_spd < -0.5:
+				# Backstep cautious martial retreat
+				hips_pos.y = 0.78 + absf(s) * 0.04
+				torso_rot = Vector3(0.0, -0.18, 0.12)
+				head_rot = Vector3(0.0, 0.14, -0.08)
+				l_arm_rot = Vector3(-0.24, 0.0, 0.92 + s * 0.22)
+				l_elb_rot = Vector3(0.0, 0.0, 1.38)
+				r_arm_rot = Vector3(0.24, 0.0, 1.18 - s * 0.22)
+				r_elb_rot = Vector3(0.0, 0.0, 1.28)
+				l_leg_rot = Vector3(0.0, 0.0, -s * 0.46)
+				l_knee_rot = Vector3(0.0, 0.0, -maxf(0.18, s * 0.56))
+				r_leg_rot = Vector3(0.0, 0.0, s * 0.46)
+				r_knee_rot = Vector3(0.0, 0.0, -maxf(0.18, -s * 0.56))
+			else:
+				# Forward aggressive Shaolin stride
+				hips_pos.y = 0.78 + absf(s) * 0.055
+				torso_rot = Vector3(0.0, -0.20, -0.18)
+				head_rot = Vector3(0.0, 0.16, 0.12)
+				l_arm_rot = Vector3(-0.18, 0.0, 0.72 - s * 0.36)
+				l_elb_rot = Vector3(0.0, 0.0, 1.26)
+				r_arm_rot = Vector3(0.18, 0.0, 0.98 + s * 0.36)
+				r_elb_rot = Vector3(0.0, 0.0, 1.14)
+				l_leg_rot = Vector3(0.0, 0.0, s * 0.62)
+				l_knee_rot = Vector3(0.0, 0.0, -maxf(0.12, -s * 0.64))
+				r_leg_rot = Vector3(0.0, 0.0, -s * 0.62)
+				r_knee_rot = Vector3(0.0, 0.0, -maxf(0.12, s * 0.64))
 
 		State.DASH:
-			var forward_dash: bool = (_dash_dir == facing)
-			var lean_dir: float = -1.0 if forward_dash else 1.0
-			hips_pos.y = 0.72
-			torso_rot = Vector3(0.0, 0.0, 0.42 * lean_dir)
-			head_rot = Vector3(0.0, 0.0, -0.26 * lean_dir)
-			l_arm_rot = Vector3(-0.22, 0.0, -0.78 * (1.0 if forward_dash else -0.6))
-			l_elb_rot = Vector3(0.0, 0.0, 0.82)
-			r_arm_rot = Vector3(0.22, 0.0, -0.64 * (1.0 if forward_dash else -0.8))
-			r_elb_rot = Vector3(0.0, 0.0, 0.96)
-			l_leg_rot = Vector3(0.0, 0.0, -0.68 * lean_dir)
-			l_knee_rot = Vector3(0.0, 0.0, -0.58)
-			r_leg_rot = Vector3(0.0, 0.0, 0.54 * lean_dir)
-			r_knee_rot = Vector3(0.0, 0.0, -0.45)
-			l_aura = 0.32
-			r_aura = 0.32
+			# True 360° Tucked Somersault Dodge Roll!
+			var p: float = clampf(_state_time / DASH_DURATION, 0.0, 1.0)
+			var forward_dot: float = _dash_vec.dot(_facing_dir)
+			var right_dir := _facing_dir.cross(Vector3.UP).normalized()
+			var side_dot: float = _dash_vec.dot(right_dir)
+			var roll_arc: float = sin(p * PI)
+			hips_pos.y = 0.56 + roll_arc * 0.22
+			if absf(side_dot) > absf(forward_dot) * 1.1:
+				var s_sign: float = 1.0 if side_dot >= 0.0 else -1.0
+				hips_rot = Vector3(-s_sign * p * TAU, 0.0, 0.0)
+			else:
+				var f_sign: float = 1.0 if forward_dot >= 0.0 else -1.0
+				hips_rot = Vector3(0.0, 0.0, -f_sign * p * TAU)
+			torso_rot = Vector3(0.0, 0.0, -0.58)
+			head_rot = Vector3(0.0, 0.0, -0.35)
+			l_arm_rot = Vector3(-0.32, 0.0, 1.05)
+			l_elb_rot = Vector3(0.0, 0.0, 1.68)
+			r_arm_rot = Vector3(0.32, 0.0, 1.05)
+			r_elb_rot = Vector3(0.0, 0.0, 1.68)
+			l_leg_rot = Vector3(0.0, 0.0, 1.25)
+			l_knee_rot = Vector3(0.0, 0.0, -1.78)
+			r_leg_rot = Vector3(0.0, 0.0, 1.25)
+			r_knee_rot = Vector3(0.0, 0.0, -1.78)
+			l_aura = 0.42
+			r_aura = 0.42
+			snap_hips_rot = true
 			blend = 30.0
 
 		State.JUMP:
-			hips_pos.y = 0.96
+			hips_pos.y = 0.94
 			torso_rot = Vector3(0.0, 0.0, -0.22)
-			l_arm_rot = Vector3(-0.2, 0.0, 1.35)
-			l_elb_rot = Vector3(0.0, 0.0, 0.95)
+			l_arm_rot = Vector3(-0.22, 0.0, 1.38)
+			l_elb_rot = Vector3(0.0, 0.0, 0.98)
 			r_arm_rot = Vector3(0.25, 0.0, -0.65)
 			r_elb_rot = Vector3(0.0, 0.0, 0.85)
-			# Tucked flying kick pose
 			l_leg_rot = Vector3(0.0, 0.0, 1.25)
-			l_knee_rot = Vector3(0.0, 0.0, -0.18)
-			r_leg_rot = Vector3(0.0, 0.0, 0.55)
-			r_knee_rot = Vector3(0.0, 0.0, -1.65)
+			l_knee_rot = Vector3(0.0, 0.0, -0.22)
+			r_leg_rot = Vector3(0.0, 0.0, 0.58)
+			r_knee_rot = Vector3(0.0, 0.0, -1.68)
 
 		State.AIR_KICK: # Flying Shaolin Kick
 			hips_pos.y = 0.98
 			hips_rot = Vector3(0.0, 0.0, 0.36)
 			torso_rot = Vector3(0.0, 0.16, 0.24)
 			head_rot = Vector3(0.0, -0.14, -0.22)
-			# Extended front kicking leg, tucked rear leg
-			r_leg_rot = Vector3(0.0, 0.0, 1.32)
-			r_knee_rot = Vector3(0.0, 0.0, -0.06)
+			r_leg_rot = Vector3(0.0, 0.0, 1.36)
+			r_knee_rot = Vector3(0.0, 0.0, -0.05)
 			l_leg_rot = Vector3(0.0, 0.0, 0.32)
 			l_knee_rot = Vector3(0.0, 0.0, -1.78)
-			# Martial balance arms
 			l_arm_rot = Vector3(-0.28, 0.0, -0.92)
 			l_elb_rot = Vector3(0.0, 0.0, 0.65)
 			r_arm_rot = Vector3(0.24, 0.0, 1.28)
@@ -1421,98 +1618,232 @@ func _process(delta: float) -> void:
 			blend = 28.0
 
 		State.BLOCK:
-			hips_pos.y = 0.80
-			torso_rot = Vector3(0.0, 0.0, 0.14)
-			head_rot = Vector3(0.0, 0.0, -0.10)
-			# Crossed forearms guard
-			l_arm_rot = Vector3(-0.48, 0.28, 1.32)
-			l_elb_rot = Vector3(0.0, 0.0, 1.48)
-			r_arm_rot = Vector3(0.48, -0.28, 1.38)
-			r_elb_rot = Vector3(0.0, 0.0, 1.48)
-			l_leg_rot = Vector3(0.0, 0.0, -0.32)
-			l_knee_rot = Vector3(0.0, 0.0, -0.35)
-			r_leg_rot = Vector3(0.0, 0.0, 0.34)
-			r_knee_rot = Vector3(0.0, 0.0, -0.38)
+			hips_pos.y = 0.74
+			torso_rot = Vector3(0.0, 0.0, 0.16)
+			head_rot = Vector3(0.0, 0.0, -0.12)
+			l_arm_rot = Vector3(-0.52, 0.30, 1.36)
+			l_elb_rot = Vector3(0.0, 0.0, 1.52)
+			r_arm_rot = Vector3(0.52, -0.30, 1.40)
+			r_elb_rot = Vector3(0.0, 0.0, 1.52)
+			l_leg_rot = Vector3(0.0, 0.0, -0.40)
+			l_knee_rot = Vector3(0.0, 0.0, -0.48)
+			r_leg_rot = Vector3(0.0, 0.0, 0.42)
+			r_knee_rot = Vector3(0.0, 0.0, -0.50)
 			show_shield = true
 			l_aura = 0.35
 			r_aura = 0.35
 
-		State.LIGHT_1: # Fast Lead Jab
+		State.LIGHT_1: # Fast Lead Snap Jab
 			var p: float = clampf(_state_time / 0.27, 0.0, 1.0)
 			var ext: float = sin(p * PI)
-			hips_pos.y = 0.84
-			torso_rot = Vector3(0.0, 0.35 * ext, -0.16 * ext)
-			r_arm_rot = Vector3(0.0, 0.0, lerpf(0.95, 1.62, ext))
-			r_elb_rot = Vector3(0.0, 0.0, lerpf(1.10, 0.08, ext))
-			l_arm_rot = Vector3(-0.2, 0.0, 0.70 - 0.35 * ext)
-			l_elb_rot = Vector3(0.0, 0.0, 1.35)
-			r_aura = 0.78 * ext
-			blend = 28.0
+			hips_pos.y = 0.78
+			torso_rot = Vector3(0.0, 0.40 * ext, -0.18 * ext)
+			r_arm_rot = Vector3(0.0, 0.0, lerpf(1.02, 1.66, ext))
+			r_elb_rot = Vector3(0.0, 0.0, lerpf(1.18, 0.06, ext))
+			l_arm_rot = Vector3(-0.24, 0.0, 0.76 - 0.38 * ext)
+			l_elb_rot = Vector3(0.0, 0.0, 1.40)
+			r_aura = 0.80 * ext
+			blend = 30.0
 
-		State.LIGHT_2: # Backfist / Palm Strike
+		State.LIGHT_2: # Cross Punch / Snap Backfist
 			var p: float = clampf(_state_time / 0.31, 0.0, 1.0)
 			var ext: float = sin(p * PI)
-			hips_pos.y = 0.83
-			torso_rot = Vector3(0.0, -0.45 * ext, -0.20 * ext)
-			l_arm_rot = Vector3(0.0, 0.0, lerpf(0.75, 1.68, ext))
-			l_elb_rot = Vector3(0.0, 0.0, lerpf(1.15, 0.06, ext))
-			r_arm_rot = Vector3(0.22, 0.0, 0.60 - 0.45 * ext)
-			r_elb_rot = Vector3(0.0, 0.0, 1.25)
-			l_aura = 0.88 * ext
-			blend = 28.0
+			hips_pos.y = 0.76
+			torso_rot = Vector3(0.0, -0.52 * ext, -0.22 * ext)
+			l_arm_rot = Vector3(0.0, 0.0, lerpf(0.80, 1.72, ext))
+			l_elb_rot = Vector3(0.0, 0.0, lerpf(1.22, 0.05, ext))
+			r_arm_rot = Vector3(0.24, 0.0, 0.62 - 0.48 * ext)
+			r_elb_rot = Vector3(0.0, 0.0, 1.32)
+			l_aura = 0.90 * ext
+			blend = 30.0
 
-		State.LIGHT_3: # Spinning High Kick!
+		State.LIGHT_3: # High Spinning Roundhouse Kick
 			var p: float = clampf(_state_time / 0.44, 0.0, 1.0)
 			var ext: float = sin(p * PI)
-			hips_pos.y = 0.96 + ext * 0.14
-			hips_rot = Vector3(0.0, p * TAU, 0.32 * ext)
-			torso_rot = Vector3(0.0, 0.0, 0.18 * ext)
-			r_leg_rot = Vector3(0.0, 0.0, lerpf(0.25, 1.72, ext))
-			r_knee_rot = Vector3(0.0, 0.0, lerpf(-0.25, -0.04, ext))
-			l_leg_rot = Vector3(0.0, 0.0, -0.35 * ext)
-			l_knee_rot = Vector3(0.0, 0.0, -0.45 * ext)
-			l_arm_rot = Vector3(-0.35, 0.0, 0.6)
-			r_arm_rot = Vector3(0.35, 0.0, -0.45)
-			l_aura = 0.72 * ext
-			r_aura = 0.72 * ext
-			blend = 24.0
+			hips_pos.y = 0.92 + ext * 0.16
+			hips_rot = Vector3(0.0, p * TAU, 0.34 * ext)
+			torso_rot = Vector3(0.0, 0.0, 0.22 * ext)
+			r_leg_rot = Vector3(0.0, 0.0, lerpf(0.32, 1.78, ext))
+			r_knee_rot = Vector3(0.0, 0.0, lerpf(-0.34, -0.04, ext))
+			l_leg_rot = Vector3(0.0, 0.0, -0.36 * ext)
+			l_knee_rot = Vector3(0.0, 0.0, -0.52 * ext)
+			l_arm_rot = Vector3(-0.38, 0.0, 0.64)
+			r_arm_rot = Vector3(0.38, 0.0, -0.46)
+			l_aura = 0.74 * ext
+			r_aura = 0.74 * ext
+			snap_hips_rot = true
+			blend = 26.0
 
-		State.HEAVY: # Double-Palm Chi Thrust
+		State.LOW_SWEEP: # Spinning Low Leg Sweep!
+			var p: float = clampf(_state_time / 0.48, 0.0, 1.0)
+			var ext: float = sin(p * PI)
+			hips_pos.y = lerpf(0.76, 0.38, ext)
+			hips_rot = Vector3(0.0, -p * TAU, 0.16 * ext)
+			torso_rot = Vector3(0.0, 0.0, -0.34 * ext)
+			head_rot = Vector3(0.0, 0.0, 0.20 * ext)
+			r_leg_rot = Vector3(0.0, 0.0, lerpf(0.32, 1.48, ext))
+			r_knee_rot = Vector3(0.0, 0.0, lerpf(-0.38, -0.04, ext))
+			l_leg_rot = Vector3(0.0, 0.0, -0.45 * ext)
+			l_knee_rot = Vector3(0.0, 0.0, -1.68 * ext)
+			l_arm_rot = Vector3(-0.42, 0.0, 0.15)
+			l_elb_rot = Vector3(0.0, 0.0, 0.42)
+			r_arm_rot = Vector3(0.42, 0.0, 0.85)
+			r_elb_rot = Vector3(0.0, 0.0, 0.92)
+			r_aura = 0.85 * ext
+			snap_hips_rot = true
+			blend = 28.0
+
+		State.UPPERCUT: # Rising Shaolin Dragon Uppercut!
+			var p: float = clampf(_state_time / 0.52, 0.0, 1.0)
+			show_charge = true
+			if p < 0.28:
+				var w: float = p / 0.28
+				hips_pos.y = lerpf(0.78, 0.56, w)
+				torso_rot = Vector3(0.0, -0.42 * w, -0.30 * w)
+				r_arm_rot = Vector3(0.28, 0.0, -0.68 * w)
+				r_elb_rot = Vector3(0.0, 0.0, 1.55)
+				l_arm_rot = Vector3(-0.35, 0.0, 0.88)
+				l_elb_rot = Vector3(0.0, 0.0, 1.42)
+				l_leg_rot = Vector3(0.0, 0.0, -0.58 * w)
+				l_knee_rot = Vector3(0.0, 0.0, -0.92 * w)
+				r_leg_rot = Vector3(0.0, 0.0, 0.48 * w)
+				r_knee_rot = Vector3(0.0, 0.0, -0.88 * w)
+				charge_scale = 0.6 + w * 0.6
+				r_aura = 0.9 * w
+			else:
+				var t: float = clampf((p - 0.28) / 0.22, 0.0, 1.0)
+				var recover: float = 1.0 - clampf((p - 0.62) / 0.38, 0.0, 1.0)
+				var drive: float = t * recover
+				hips_pos.y = 0.88 + 0.16 * drive
+				torso_rot = Vector3(0.0, 0.55 * drive, 0.18 * drive)
+				r_arm_rot = Vector3(0.0, 0.0, lerpf(-0.68, 2.88, t) * recover + 1.0 * (1.0 - recover))
+				r_elb_rot = Vector3(0.0, 0.0, lerpf(1.55, 0.14, drive))
+				l_arm_rot = Vector3(-0.32, 0.0, 0.42)
+				l_elb_rot = Vector3(0.0, 0.0, 1.38)
+				r_leg_rot = Vector3(0.0, 0.0, 1.15 * drive)
+				r_knee_rot = Vector3(0.0, 0.0, -1.62 * drive)
+				l_leg_rot = Vector3(0.0, 0.0, -0.18)
+				l_knee_rot = Vector3(0.0, 0.0, -0.12)
+				charge_scale = 1.3 * recover + 0.15
+				r_aura = 1.0 * recover
+			blend = 28.0
+
+		State.HEAVY:
+			# Weapon-Specific Heavy Animations!
 			var p: float = clampf(_state_time / 0.56, 0.0, 1.0)
 			show_charge = true
-			if p < 0.35:
-				var w: float = p / 0.35
-				hips_pos.y = 0.78
-				torso_rot = Vector3(0.0, 0.0, 0.28 * w)
-				l_arm_rot = Vector3(-0.35, 0.0, lerpf(0.7, -0.55, w))
-				l_elb_rot = Vector3(0.0, 0.0, 1.45)
-				r_arm_rot = Vector3(0.35, 0.0, lerpf(0.9, -0.55, w))
-				r_elb_rot = Vector3(0.0, 0.0, 1.45)
-				charge_scale = 0.65 + w * 0.75
-				l_aura = 0.85 * w
-				r_aura = 0.85 * w
-			else:
-				var t: float = clampf((p - 0.35) / 0.25, 0.0, 1.0)
-				var recover: float = 1.0 - clampf((p - 0.65) / 0.35, 0.0, 1.0)
-				var thrust: float = t * recover
-				hips_pos.y = 0.82
-				torso_rot = Vector3(0.0, 0.0, -0.32 * thrust)
-				l_arm_rot = Vector3(-0.18, 0.0, lerpf(-0.55, 1.62, t) * recover + 0.65 * (1.0 - recover))
-				l_elb_rot = Vector3(0.0, 0.0, lerpf(1.45, 0.05, thrust))
-				r_arm_rot = Vector3(0.18, 0.0, lerpf(-0.55, 1.62, t) * recover + 0.85 * (1.0 - recover))
-				r_elb_rot = Vector3(0.0, 0.0, lerpf(1.45, 0.05, thrust))
-				charge_scale = 1.45 * recover + 0.1
-				l_aura = 1.0 * recover
-				r_aura = 1.0 * recover
-			blend = 24.0
+			match weapon_id:
+				"staff":
+					# Overhead Bo Staff Slam
+					if p < 0.38:
+						var w: float = p / 0.38
+						hips_pos.y = lerpf(0.78, 0.88, w)
+						torso_rot = Vector3(0.0, 0.0, 0.36 * w)
+						r_arm_rot = Vector3(0.18, 0.0, lerpf(1.0, 2.95, w))
+						r_elb_rot = Vector3(0.0, 0.0, 0.55)
+						l_arm_rot = Vector3(-0.18, 0.0, lerpf(0.8, 2.65, w))
+						l_elb_rot = Vector3(0.0, 0.0, 0.72)
+						charge_scale = 0.65 + w * 0.70
+						r_aura = 0.9 * w
+					else:
+						var t: float = clampf((p - 0.38) / 0.22, 0.0, 1.0)
+						var rec: float = 1.0 - clampf((p - 0.68) / 0.32, 0.0, 1.0)
+						var slam: float = t * rec
+						hips_pos.y = 0.72
+						torso_rot = Vector3(0.0, 0.0, -0.44 * slam)
+						r_arm_rot = Vector3(0.0, 0.0, lerpf(2.95, 0.95, t) * rec + 1.0 * (1.0 - rec))
+						r_elb_rot = Vector3(0.0, 0.0, 0.12)
+						l_arm_rot = Vector3(0.0, 0.0, lerpf(2.65, 1.02, t) * rec + 0.8 * (1.0 - rec))
+						l_elb_rot = Vector3(0.0, 0.0, 0.25)
+						charge_scale = 1.4 * rec + 0.1
+						l_aura = 0.95 * rec
+						r_aura = 1.0 * rec
+				"saber":
+					# Twin Dao Crossed X-Slash
+					if p < 0.34:
+						var w: float = p / 0.34
+						hips_pos.y = 0.74
+						torso_rot = Vector3(0.0, 0.28 * w, 0.24 * w)
+						l_arm_rot = Vector3(-0.82 * w, -0.45 * w, 1.95 * w)
+						l_elb_rot = Vector3(0.0, 0.0, 0.62)
+						r_arm_rot = Vector3(0.82 * w, 0.45 * w, 1.95 * w)
+						r_elb_rot = Vector3(0.0, 0.0, 0.62)
+						charge_scale = 0.65 + w * 0.75
+						l_aura = 0.9 * w
+						r_aura = 0.9 * w
+					else:
+						var t: float = clampf((p - 0.34) / 0.22, 0.0, 1.0)
+						var rec: float = 1.0 - clampf((p - 0.66) / 0.34, 0.0, 1.0)
+						var slash: float = t * rec
+						hips_pos.y = 0.76
+						torso_rot = Vector3(0.0, 0.0, -0.32 * slash)
+						l_arm_rot = Vector3(lerpf(-0.82, 0.68, t) * rec, 0.52 * slash, lerpf(1.95, 1.15, t) * rec + 0.7 * (1.0 - rec))
+						l_elb_rot = Vector3(0.0, 0.0, 0.18)
+						r_arm_rot = Vector3(lerpf(0.82, -0.68, t) * rec, -0.52 * slash, lerpf(1.95, 1.15, t) * rec + 0.9 * (1.0 - rec))
+						r_elb_rot = Vector3(0.0, 0.0, 0.18)
+						charge_scale = 1.45 * rec + 0.1
+						l_aura = 1.0 * rec
+						r_aura = 1.0 * rec
+				"guandao":
+					# Wide Guan Dao Dragon Cleave (220° sweeping arc!)
+					if p < 0.38:
+						var w: float = p / 0.38
+						hips_pos.y = 0.74
+						torso_rot = Vector3(0.0, -1.15 * w, 0.18 * w)
+						r_arm_rot = Vector3(0.45 * w, -0.75 * w, 1.42)
+						r_elb_rot = Vector3(0.0, 0.0, 0.38)
+						l_arm_rot = Vector3(-0.35 * w, -0.45 * w, 1.25)
+						l_elb_rot = Vector3(0.0, 0.0, 0.65)
+						charge_scale = 0.7 + w * 0.85
+						r_aura = 1.0 * w
+					else:
+						var t: float = clampf((p - 0.38) / 0.24, 0.0, 1.0)
+						var rec: float = 1.0 - clampf((p - 0.70) / 0.30, 0.0, 1.0)
+						var cleave: float = t * rec
+						hips_pos.y = 0.72
+						torso_rot = Vector3(0.0, lerpf(-1.15, 1.45, t) * rec, -0.24 * cleave)
+						r_arm_rot = Vector3(0.0, lerpf(-0.75, 1.15, t) * rec, 1.56)
+						r_elb_rot = Vector3(0.0, 0.0, 0.08)
+						l_arm_rot = Vector3(0.0, lerpf(-0.45, 0.85, t) * rec, 1.22)
+						l_elb_rot = Vector3(0.0, 0.0, 0.42)
+						charge_scale = 1.65 * rec + 0.15
+						r_aura = 1.0 * rec
+						l_aura = 0.65 * rec
+				_:
+					# Iron Fist Double Chi Palm Thrust
+					if p < 0.35:
+						var w: float = p / 0.35
+						hips_pos.y = 0.72
+						torso_rot = Vector3(0.0, 0.0, 0.30 * w)
+						l_arm_rot = Vector3(-0.35, 0.0, lerpf(0.7, -0.58, w))
+						l_elb_rot = Vector3(0.0, 0.0, 1.48)
+						r_arm_rot = Vector3(0.35, 0.0, lerpf(0.9, -0.58, w))
+						r_elb_rot = Vector3(0.0, 0.0, 1.48)
+						charge_scale = 0.65 + w * 0.75
+						l_aura = 0.85 * w
+						r_aura = 0.85 * w
+					else:
+						var t: float = clampf((p - 0.35) / 0.25, 0.0, 1.0)
+						var recover: float = 1.0 - clampf((p - 0.65) / 0.35, 0.0, 1.0)
+						var thrust: float = t * recover
+						hips_pos.y = 0.78
+						torso_rot = Vector3(0.0, 0.0, -0.34 * thrust)
+						l_arm_rot = Vector3(-0.18, 0.0, lerpf(-0.58, 1.64, t) * recover + 0.72 * (1.0 - recover))
+						l_elb_rot = Vector3(0.0, 0.0, lerpf(1.48, 0.05, thrust))
+						r_arm_rot = Vector3(0.18, 0.0, lerpf(-0.58, 1.64, t) * recover + 0.92 * (1.0 - recover))
+						r_elb_rot = Vector3(0.0, 0.0, lerpf(1.48, 0.05, thrust))
+						charge_scale = 1.48 * recover + 0.1
+						l_aura = 1.0 * recover
+						r_aura = 1.0 * recover
+			blend = 26.0
 
 		State.SPECIAL: # Dragon/Tiger Chi Wave
 			var p: float = clampf(_state_time / 0.54, 0.0, 1.0)
 			show_charge = true
 			if p < 0.40:
 				var w: float = p / 0.40
-				hips_pos.y = 0.79
-				torso_rot = Vector3(0.0, -0.25 * w, 0.22 * w)
+				hips_pos.y = 0.74
+				torso_rot = Vector3(0.0, -0.25 * w, 0.24 * w)
 				l_arm_rot = Vector3(-0.22, 0.0, -0.45 * w)
 				l_elb_rot = Vector3(0.0, 0.0, 1.65)
 				r_arm_rot = Vector3(0.22, 0.0, -0.45 * w)
@@ -1522,8 +1853,8 @@ func _process(delta: float) -> void:
 				r_aura = 1.0
 			else:
 				var r: float = clampf((p - 0.40) / 0.20, 0.0, 1.0)
-				hips_pos.y = 0.84
-				torso_rot = Vector3(0.0, 0.0, -0.28 * (1.0 - (p - 0.40) * 0.8))
+				hips_pos.y = 0.80
+				torso_rot = Vector3(0.0, 0.0, -0.30 * (1.0 - (p - 0.40) * 0.8))
 				l_arm_rot = Vector3(-0.14, 0.0, lerpf(-0.45, 1.66, r))
 				l_elb_rot = Vector3(0.0, 0.0, lerpf(1.65, 0.06, r))
 				r_arm_rot = Vector3(0.14, 0.0, lerpf(-0.45, 1.66, r))
@@ -1534,10 +1865,10 @@ func _process(delta: float) -> void:
 			blend = 24.0
 
 		State.HITSTUN:
-			hips_pos.y = 0.84
-			hips_rot = Vector3(0.0, 0.0, 0.26)
-			torso_rot = Vector3(0.0, 0.0, 0.34)
-			head_rot = Vector3(0.0, 0.0, 0.30)
+			hips_pos.y = 0.78
+			hips_rot = Vector3(0.0, 0.0, 0.28)
+			torso_rot = Vector3(0.0, 0.0, 0.36)
+			head_rot = Vector3(0.0, 0.0, 0.32)
 			l_arm_rot = Vector3(-0.35, 0.0, -0.30)
 			l_elb_rot = Vector3(0.0, 0.0, 0.65)
 			r_arm_rot = Vector3(0.35, 0.0, -0.35)
@@ -1546,7 +1877,7 @@ func _process(delta: float) -> void:
 
 		State.KO:
 			var f: float = clampf(_state_time / 0.55, 0.0, 1.0)
-			hips_pos.y = lerpf(0.86, 0.20, f)
+			hips_pos.y = lerpf(0.84, 0.20, f)
 			hips_rot = Vector3(0.0, 0.0, lerpf(0.25, 1.54, f))
 			torso_rot = Vector3(0.0, 0.0, 0.14)
 			head_rot = Vector3(0.0, 0.0, 0.20)
@@ -1560,7 +1891,10 @@ func _process(delta: float) -> void:
 
 	var w: float = minf(1.0, delta * blend)
 	_hips.position = _hips.position.lerp(hips_pos, w)
-	_hips.rotation = _hips.rotation.lerp(hips_rot, w)
+	if snap_hips_rot:
+		_hips.rotation = hips_rot
+	else:
+		_hips.rotation = _hips.rotation.lerp(hips_rot, w)
 	_torso.rotation = _torso.rotation.lerp(torso_rot, w)
 	_head.rotation = _head.rotation.lerp(head_rot, w)
 	_left_arm.rotation = _left_arm.rotation.lerp(l_arm_rot, w)
@@ -1572,11 +1906,13 @@ func _process(delta: float) -> void:
 	_right_leg.rotation = _right_leg.rotation.lerp(r_leg_rot, w)
 	_right_knee.rotation = _right_knee.rotation.lerp(r_knee_rot, w)
 
-	# Swaying sash tails based on 3D horizontal movement speed
+	# Swaying angular sash tails & front flap based on 3D horizontal movement speed
 	var horiz_spd: float = Vector2(velocity.x, velocity.z).length()
 	var speed_sway: float = clampf(horiz_spd * 0.11, 0.0, 0.72)
 	_sash_tail_a.rotation.z = -0.15 - speed_sway + sin(_anim_time * 7.5) * 0.12
 	_sash_tail_b.rotation.z = -0.12 - speed_sway * 0.85 + cos(_anim_time * 6.8) * 0.12
+	if _sash_front_flap != null:
+		_sash_front_flap.rotation.z = 0.08 + speed_sway * 0.55 + sin(_anim_time * 5.2) * 0.08
 
 	# Fist chi aura glow
 	if _left_aura_mat != null:
@@ -1590,20 +1926,22 @@ func _process(delta: float) -> void:
 		var rs: float = 0.7 + r_aura * 0.65
 		_right_chi_aura.scale = Vector3(rs, rs, rs)
 
-	# Golden chi shield
+	# Golden angular chi shield
 	if _block_shield != null:
 		_block_shield.visible = show_shield
 		if show_shield:
 			var flash_boost: float = 0.45 if _shield_flash_timer > 0.0 else 0.0
 			_block_shield_mat.albedo_color = Color(chi_color.r, chi_color.g, chi_color.b, 0.30 + flash_boost)
 			var sp: float = 1.0 + sin(_anim_time * 18.0) * 0.04
-			_block_shield.scale = Vector3(0.62 * sp, 1.25 * sp, 1.05 * sp)
+			_block_shield.scale = Vector3.ONE * sp
+			_block_shield.rotation.y = _anim_time * 2.2
 
 	# Charge aura
 	if _chi_charge_aura != null:
 		_chi_charge_aura.visible = show_charge
 		if show_charge:
 			_chi_charge_aura.scale = Vector3.ONE * charge_scale
+			_chi_charge_aura.rotation.y = -_anim_time * 3.6
 			_chi_charge_mat.albedo_color = Color(chi_color.r, chi_color.g, chi_color.b, 0.28)
 
 	# Grounded contact shadow disc (tracks fighter X/Z)
@@ -1642,6 +1980,8 @@ func _spawn_hit_sparks(pos: Vector3, spark_color: Color, heavy: bool) -> void:
 	var flash_sphere := SphereMesh.new()
 	flash_sphere.radius = 0.42 if heavy else 0.24
 	flash_sphere.height = flash_sphere.radius * 2.0
+	flash_sphere.radial_segments = 5
+	flash_sphere.rings = 2
 	flash.mesh = flash_sphere
 	var flash_mat := StandardMaterial3D.new()
 	flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1659,8 +1999,8 @@ func _spawn_hit_sparks(pos: Vector3, spark_color: Color, heavy: bool) -> void:
 		var torus := TorusMesh.new()
 		torus.inner_radius = 0.18
 		torus.outer_radius = 0.30
-		torus.rings = 16
-		torus.ring_segments = 8
+		torus.rings = 6
+		torus.ring_segments = 4
 		ring.mesh = torus
 		var ring_mat := StandardMaterial3D.new()
 		ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1688,8 +2028,8 @@ func _spawn_hit_sparks(pos: Vector3, spark_color: Color, heavy: bool) -> void:
 		var s_mesh := SphereMesh.new()
 		s_mesh.radius = randf_range(0.045, 0.105 if heavy else 0.08)
 		s_mesh.height = s_mesh.radius * 2.0
-		s_mesh.radial_segments = 8
-		s_mesh.rings = 5
+		s_mesh.radial_segments = 5
+		s_mesh.rings = 2
 		spark.mesh = s_mesh
 
 		var s_mat := StandardMaterial3D.new()
@@ -1736,8 +2076,8 @@ func _spawn_dust_puff(pos: Vector3, dir: Vector3, intensity: float = 1.0) -> voi
 		var r: float = randf_range(0.08, 0.15) * intensity
 		p_mesh.radius = r
 		p_mesh.height = r * 1.65
-		p_mesh.radial_segments = 6
-		p_mesh.rings = 4
+		p_mesh.radial_segments = 5
+		p_mesh.rings = 2
 		puff.mesh = p_mesh
 
 		var p_mat := StandardMaterial3D.new()
@@ -1763,10 +2103,79 @@ func _spawn_dust_puff(pos: Vector3, dir: Vector3, intensity: float = 1.0) -> voi
 	tween.chain().tween_callback(root.queue_free)
 
 
+func _make_faceted_prism(bw: float, bd: float, tw: float, td: float, h: float, sides: int = 6) -> ArrayMesh:
+	var segs: int = maxi(3, sides)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+
+	var y_bot: float = -h * 0.5
+	var y_top: float = h * 0.5
+	var brx: float = bw * 0.5
+	var brz: float = bd * 0.5
+	var trx: float = tw * 0.5
+	var trz: float = td * 0.5
+	var bot_c := Vector3(0.0, y_bot, 0.0)
+	var top_c := Vector3(0.0, y_top, 0.0)
+
+	for i in range(segs):
+		var a0: float = (float(i) / float(segs)) * TAU
+		var a1: float = (float(i + 1) / float(segs)) * TAU
+		var b0 := Vector3(cos(a0) * brx, y_bot, sin(a0) * brz)
+		var b1 := Vector3(cos(a1) * brx, y_bot, sin(a1) * brz)
+		var t0 := Vector3(cos(a0) * trx, y_top, sin(a0) * trz)
+		var t1 := Vector3(cos(a1) * trx, y_top, sin(a1) * trz)
+
+		var u0: float = float(i) / float(segs)
+		var u1: float = float(i + 1) / float(segs)
+
+		# Side quad (CW when viewed from outside in Godot 4)
+		var side_n: Vector3 = (t0 - b0).cross(t1 - b0).normalized()
+		st.set_normal(side_n)
+		st.set_uv(Vector2(u0, 1.0))
+		st.add_vertex(b0)
+		st.set_uv(Vector2(u0, 0.0))
+		st.add_vertex(t0)
+		st.set_uv(Vector2(u1, 0.0))
+		st.add_vertex(t1)
+
+		st.set_uv(Vector2(u0, 1.0))
+		st.add_vertex(b0)
+		st.set_uv(Vector2(u1, 0.0))
+		st.add_vertex(t1)
+		st.set_uv(Vector2(u1, 1.0))
+		st.add_vertex(b1)
+
+		# Top cap
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(0.5, 0.5))
+		st.add_vertex(top_c)
+		st.set_uv(Vector2(0.5 + cos(a0) * 0.5, 0.5 + sin(a0) * 0.5))
+		st.add_vertex(t0)
+		st.set_uv(Vector2(0.5 + cos(a1) * 0.5, 0.5 + sin(a1) * 0.5))
+		st.add_vertex(t1)
+
+		# Bottom cap
+		st.set_normal(Vector3.DOWN)
+		st.set_uv(Vector2(0.5, 0.5))
+		st.add_vertex(bot_c)
+		st.set_uv(Vector2(0.5 + cos(a1) * 0.5, 0.5 + sin(a1) * 0.5))
+		st.add_vertex(b1)
+		st.set_uv(Vector2(0.5 + cos(a0) * 0.5, 0.5 + sin(a0) * 0.5))
+		st.add_vertex(b0)
+
+	return st.commit()
+
+
 func _make_mat(color: Color, roughness: float) -> StandardMaterial3D:
+	if _ps1_mat_script != null and _ps1_mat_script.has_method("make_flat_material"):
+		var custom_mat: Variant = _ps1_mat_script.call("make_flat_material", color, roughness)
+		if custom_mat is StandardMaterial3D:
+			return custom_mat as StandardMaterial3D
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.roughness = roughness
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	return mat
 
 
@@ -1778,15 +2187,10 @@ func _make_metal_mat(color: Color, roughness: float, metallic: float) -> Standar
 	return mat
 
 
-func _add_w_cyl(parent: Node3D, node_name: String, top_r: float, bot_r: float, h: float, mat: Material, pos: Vector3, segs: int = 8) -> MeshInstance3D:
+func _add_w_cyl(parent: Node3D, node_name: String, top_r: float, bot_r: float, h: float, mat: Material, pos: Vector3, segs: int = 6) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.name = node_name
-	var c := CylinderMesh.new()
-	c.top_radius = top_r
-	c.bottom_radius = bot_r
-	c.height = h
-	c.radial_segments = segs
-	m.mesh = c
+	m.mesh = _make_faceted_prism(bot_r * 2.0, bot_r * 2.0, top_r * 2.0, top_r * 2.0, h, mini(segs, 6))
 	m.set_surface_override_material(0, mat)
 	m.position = pos
 	parent.add_child(m)
@@ -1805,15 +2209,21 @@ func _add_w_box(parent: Node3D, node_name: String, size: Vector3, mat: Material,
 	return m
 
 
-func _add_sphere(parent: Node3D, node_name: String, radius: float, mat: Material, pos: Vector3) -> MeshInstance3D:
+func _add_prism(
+	parent: Node3D,
+	node_name: String,
+	bw: float,
+	bd: float,
+	tw: float,
+	td: float,
+	h: float,
+	sides: int,
+	mat: Material,
+	pos: Vector3
+) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.name = node_name
-	var s := SphereMesh.new()
-	s.radius = radius
-	s.height = radius * 2.0
-	s.radial_segments = 14
-	s.rings = 8
-	m.mesh = s
+	m.mesh = _make_faceted_prism(bw, bd, tw, td, h, sides)
 	m.set_surface_override_material(0, mat)
 	m.position = pos
 	parent.add_child(m)
@@ -1821,34 +2231,24 @@ func _add_sphere(parent: Node3D, node_name: String, radius: float, mat: Material
 	return m
 
 
-func _add_sphere_fx(parent: Node3D, node_name: String, radius: float, mat: Material, pos: Vector3) -> MeshInstance3D:
+func _add_prism_fx(
+	parent: Node3D,
+	node_name: String,
+	bw: float,
+	bd: float,
+	tw: float,
+	td: float,
+	h: float,
+	sides: int,
+	mat: Material,
+	pos: Vector3
+) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.name = node_name
-	var s := SphereMesh.new()
-	s.radius = radius
-	s.height = radius * 2.0
-	s.radial_segments = 14
-	s.rings = 8
-	m.mesh = s
+	m.mesh = _make_faceted_prism(bw, bd, tw, td, h, sides)
 	m.material_override = mat
 	m.position = pos
 	parent.add_child(m)
-	return m
-
-
-func _add_cylinder(parent: Node3D, node_name: String, top_r: float, bot_r: float, h: float, mat: Material, pos: Vector3) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	m.name = node_name
-	var c := CylinderMesh.new()
-	c.top_radius = top_r
-	c.bottom_radius = bot_r
-	c.height = h
-	c.radial_segments = 14
-	m.mesh = c
-	m.set_surface_override_material(0, mat)
-	m.position = pos
-	parent.add_child(m)
-	_body_meshes.append(m)
 	return m
 
 

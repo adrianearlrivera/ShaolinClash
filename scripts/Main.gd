@@ -59,6 +59,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_ps1_toggled()
 		elif event.keycode == KEY_V:
 			_on_camera_toggled()
+		elif event.keycode == KEY_F11 or (event.alt_pressed and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER)):
+			_toggle_fullscreen()
+		elif event.keycode == KEY_ESCAPE and _state != MatchState.TITLE:
+			_on_menu_requested()
+	elif event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_START and _state != MatchState.TITLE:
+			_on_menu_requested()
+
+
+func _toggle_fullscreen() -> void:
+	var mode := DisplayServer.window_get_mode()
+	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
 func _setup_ps1_overlay() -> void:
@@ -182,6 +197,10 @@ func _begin_round(seq: int) -> void:
 	_last_displayed_second = ROUND_TIME_SECONDS
 	hud.update_timer(ROUND_TIME_SECONDS)
 	_reset_fighters_for_idle()
+	if player1.has_method("play_intro"):
+		player1.play_intro()
+	if player2.has_method("play_intro"):
+		player2.play_intro()
 
 	fight_audio.play_gong()
 	hud.show_banner("ROUND %d" % _round_number, "PREPARE FOR BATTLE", 1.25)
@@ -209,6 +228,10 @@ func _handle_time_over() -> void:
 		winner_id = 1
 	elif player2.health > player1.health:
 		winner_id = 2
+
+	var winner: ShaolinFighter = _get_fighter_by_id(winner_id)
+	if winner != null and winner.has_method("play_victory"):
+		winner.play_victory()
 
 	var seq: int = _round_seq
 	hud.show_banner("TIME OVER!", _get_round_winner_subtext(winner_id), 1.6)
@@ -240,11 +263,15 @@ func _finish_round(winner_id: int, seq: int) -> void:
 
 	if _p1_wins >= ROUNDS_TO_WIN:
 		_state = MatchState.MATCH_END
+		if player1.has_method("play_victory"):
+			player1.play_victory()
 		fight_audio.play_gong()
 		hud.show_match_end(P1_NAME)
 		return
 	if _p2_wins >= ROUNDS_TO_WIN:
 		_state = MatchState.MATCH_END
+		if player2.has_method("play_victory"):
+			player2.play_victory()
 		fight_audio.play_gong()
 		hud.show_match_end(P2_NAME)
 		return
@@ -300,10 +327,21 @@ func _on_camera_mode_changed(new_mode: Variant) -> void:
 		hud.show_banner("CAM: %s" % mode_str, "", 0.8)
 
 
+func _get_fighter_by_id(fighter_id: int) -> ShaolinFighter:
+	if fighter_id == 1:
+		return player1
+	if fighter_id == 2:
+		return player2
+	return null
+
+
 func _get_camera_mode_label() -> String:
-	var mode_val: Variant = fight_camera.get("camera_mode")
+	var mode_val: Variant = fight_camera.get("cam_mode")
 	if mode_val != null:
 		return _format_camera_mode(mode_val)
+	var fallback_val: Variant = fight_camera.get("camera_mode")
+	if fallback_val != null:
+		return _format_camera_mode(fallback_val)
 	return "3RD-PERSON"
 
 
@@ -391,6 +429,9 @@ func _on_fighter_ko(loser_id: int) -> void:
 	fight_camera.trigger_hitstop(0.14)
 
 	var winner_id: int = 2 if loser_id == 1 else 1
+	var winner: ShaolinFighter = _get_fighter_by_id(winner_id)
+	if winner != null and winner.has_method("play_victory"):
+		winner.play_victory()
 	var seq: int = _round_seq
 	hud.show_banner("K.O.!", _get_round_winner_subtext(winner_id), 1.8)
 	await get_tree().create_timer(1.95).timeout

@@ -307,6 +307,91 @@ func _run_all_tests() -> void:
 			ps1.call("toggle_ps1")
 	_record("Test 10 — PS1 Retro Shader Overlay", t10_ok, "PS1Overlay shader & toggle verified")
 
+	# --- Test 11: Expanded Martial Arts States (Intro, Victory, Low Sweep, Dragon Uppercut) ---
+	ai.set_physics_process(false)
+	var t11_ok := true
+	p1.reset_for_round(Vector3(-0.75, 0.0, 0.0), 1)
+	p2.reset_for_round(Vector3(0.75, 0.0, 0.0), -1)
+	p1.is_ai = true
+	p2.is_ai = true
+	p1.can_act = false
+	p2.can_act = false
+
+	t11_ok = _assert_true(p1.has_method("play_intro"), "Player1 missing play_intro()") and t11_ok
+	if p1.has_method("play_intro"):
+		p1.play_intro()
+		await _await_physics_frames(2)
+		t11_ok = _assert_true(int(p1.get("_state")) == ShaolinFighter.State.INTRO, "Expected P1 state INTRO, got %s" % str(p1.get("_state"))) and t11_ok
+
+	t11_ok = _assert_true(p1.has_method("play_victory"), "Player1 missing play_victory()") and t11_ok
+	if p1.has_method("play_victory"):
+		p1.play_victory()
+		await _await_physics_frames(2)
+		t11_ok = _assert_true(int(p1.get("_state")) == ShaolinFighter.State.VICTORY, "Expected P1 state VICTORY, got %s" % str(p1.get("_state"))) and t11_ok
+
+	# Trigger LOW_SWEEP (Block + Light)
+	p1.reset_for_round(Vector3(-0.75, 0.0, 0.0), 1)
+	p2.reset_for_round(Vector3(0.75, 0.0, 0.0), -1)
+	p1.is_ai = true
+	p2.is_ai = true
+	p1.can_act = true
+	p2.can_act = false
+	p1.set_ai_input(0.0, false, true, true, false, false)
+	var sweep_attacked := false
+	var sweep_state_hit := false
+	for _i in range(10):
+		await physics_frame
+		if p1.is_attacking():
+			sweep_attacked = true
+			if int(p1.get("_state")) == ShaolinFighter.State.LOW_SWEEP:
+				sweep_state_hit = true
+			break
+	t11_ok = _assert_true(sweep_attacked, "P1 is_attacking() did not activate for LOW_SWEEP") and t11_ok
+	t11_ok = _assert_true(sweep_state_hit, "Expected P1 state LOW_SWEEP on Block+Light, got %s" % str(p1.get("_state"))) and t11_ok
+
+	# Trigger UPPERCUT (Block + Heavy)
+	p1.reset_for_round(Vector3(-0.75, 0.0, 0.0), 1)
+	p2.reset_for_round(Vector3(0.75, 0.0, 0.0), -1)
+	p1.is_ai = true
+	p2.is_ai = true
+	p1.can_act = true
+	p2.can_act = false
+	p1.set_ai_input(0.0, false, true, false, true, false)
+	var uppercut_attacked := false
+	var uppercut_state_hit := false
+	for _i in range(10):
+		await physics_frame
+		if p1.is_attacking():
+			uppercut_attacked = true
+			if int(p1.get("_state")) == ShaolinFighter.State.UPPERCUT:
+				uppercut_state_hit = true
+			break
+	t11_ok = _assert_true(uppercut_attacked, "P1 is_attacking() did not activate for UPPERCUT") and t11_ok
+	t11_ok = _assert_true(uppercut_state_hit, "Expected P1 state UPPERCUT on Block+Heavy, got %s" % str(p1.get("_state"))) and t11_ok
+	_record(
+		"Test 11 — Expanded Martial Arts States",
+		t11_ok,
+		"Intro, Victory, Low Sweep (%s), Dragon Uppercut (%s)" % [str(sweep_attacked), str(uppercut_attacked)]
+	)
+
+	# --- Test 12: PS5 Controller / Keyboard HUD Menu Navigation ---
+	var t12_ok := true
+	hud.show_title_screen()
+	await _await_process_frames(1)
+	var idx_start: int = hud.get_focused_menu_index()
+	t12_ok = _assert_true(idx_start == 0, "Expected initial focused menu index 0, got %d" % idx_start) and t12_ok
+	hud.navigate_menu(1, 0)
+	var idx_right: int = hud.get_focused_menu_index()
+	t12_ok = _assert_true(idx_right == 1, "Expected focused menu index 1 after navigate_menu(1, 0), got %d" % idx_right) and t12_ok
+	hud.navigate_menu(0, 1)
+	var idx_down: int = hud.get_focused_menu_index()
+	t12_ok = _assert_true(idx_down >= 2, "Expected focused menu index >= 2 after navigate_menu(0, 1), got %d" % idx_down) and t12_ok
+	_record(
+		"Test 12 — PS5 Controller / Keyboard HUD Menu Navigation",
+		t12_ok,
+		"Focus indices: start=%d -> right=%d -> down=%d" % [idx_start, idx_right, idx_down]
+	)
+
 	main.queue_free()
 	await _await_process_frames(1)
 	_finish()

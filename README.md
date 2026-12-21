@@ -25,19 +25,29 @@ A 3D Shaolin Monk 1v1 fighting game built with **Godot 4.3+ / 4.6**. Step onto a
 | Dragon Chi Special (40+ Chi) | `H` | `L` | Launches a glowing energy projectile |
 | Toggle Camera | `V` | `V` | Switches between 3rd-Person Follow & Side-View |
 | Toggle PS1 Retro Shader | `F2` | `F2` | Toggles retro PS1 CRT/dither shader overlay |
+| Toggle Fullscreen | `F11` / `Alt+Enter` | `F11` / `Alt+Enter` | Switches between Fullscreen & Windowed |
+| Return to Menu | `Esc` | `Esc` | Returns to Title Screen during a match |
 
 ### PS5 DualSense Controller
 
+100% PS5 DualSense **Menu + Combat** support:
+
 | Action | DualSense Button |
 | --- | --- |
+| Menu Navigation | `D-Pad` / `L-Stick` |
+| Menu Confirm / Select | `×` (Cross) |
+| Menu Back (Match End) | `○` (Circle) |
+| Cycle Weapons (Title Screen) | `L1`/`R1` (P1), `L2`/`R2` (P2) |
 | 3D Move | `L-Stick` |
 | Light Strike | `□` (Square) |
 | Heavy Strike | `△` (Triangle) |
 | Jump | `×` (Cross) |
-| Dodge / Dash | `○` (Circle) |
+| Dodge / Dash (360° Roll) | `○` (Circle) |
 | Block | `L1` / `L2` |
 | Chi Wave Special | `R1` / `R2` |
+| Low Sweep / Dragon Uppercut | `L1`/`L2` or `Down` + `□` / `△` |
 | Toggle 3rd-Person / Side-View Cam | `R3` |
+| Return to Title Screen (In Match) | `OPTIONS` |
 
 ## Shaolin Weapon Loadouts
 
@@ -57,7 +67,10 @@ Select each fighter's weapon directly on the **Title Screen** (both P1 and P2 ca
 - **Arcade Fighting HUD**: Saffron/gold and crimson/gold health bars with trailing damage indicators, glowing blue-to-gold Chi gauges, round win pips, dramatic center banners, and floating combo callouts.
 - **Two Game Modes**: Battle a reactive AI opponent in **1P VS AI** or challenge a friend in **2P LOCAL** on the same keyboard.
 - **Cinematic Combat Feel**: Dual-mode **3rd-Person Follow Cam / Side-View** camera (`V` / `R3`) with zoom/pan framing, impact screen shake, hitstop freeze frames, and procedural martial arts audio.
-- **PS1 Retro Shader (`F2`)**: Toggleable retro PS1 post-process overlay (`res://shaders/ps1_retro.gdshader`) via `PS1Overlay.gd`.
+- **17 Martial Arts Animations**: Full procedural state machine including **Intro Salute**, **Victory Pose**, **360° Dodge Roll**, **Low Sweep**, **Dragon Uppercut**, and **Weapon-Specific Heavies** for every loadout.
+- **100% PS5 DualSense Menu + Combat Control**: Navigate Title Screen and Match-End menus, cycle weapons, fight, toggle camera, and return to menu with `OPTIONS` — no keyboard required.
+- **Fullscreen Launch (`F11` / `Alt+Enter`)**: Instant fullscreen toggle for arcade play.
+- **PS1 Retro Shader (`F2`)**: Toggleable retro PS1 post-process overlay (`res://shaders/ps1_retro.gdshader`) via `PS1Overlay.gd`, paired with authentic chunky low-poly meshes and faceted VFX.
 - **4 Shaolin Weapon Loadouts**: Equip `Iron Fist`, `Bo Staff`, `Twin Dao`, or `Guan Dao` for either fighter from the Title Screen.
 
 ## Architecture
@@ -119,6 +132,10 @@ The suite (`tests/run_tests.gd`) validates:
 8. Weapon loadout switching (`staff`, `saber`, `guandao`, `fists`) on `Player1`
 9. 3D Z-axis strafe movement within `[-2.8, 3.4]` & `FightCamera.toggle_camera_mode()`
 10. `PS1Overlay` existence, `res://shaders/ps1_retro.gdshader` `ShaderMaterial`, and `toggle_ps1()`
+11. Expanded martial arts states (`Intro`, `Victory`, `Low Sweep`, `Dragon Uppercut`)
+12. PS5 DualSense / keyboard HUD menu navigation (`get_focused_menu_index()` & `navigate_menu()`)
+
+All **12/12 real Godot 4 headless engine tests** pass in CI.
 
 CI runs automatically on every `push` and `pull_request` to `main` via [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
