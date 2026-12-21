@@ -1,0 +1,46 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/Main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/arena/TempleArena.tscn" id="2_arena"]
+[ext_resource type="PackedScene" path="res://scenes/fighter/ShaolinFighter.tscn" id="3_fighter"]
+[ext_resource type="Script" path="res://scripts/combat/FightCamera.gd" id="4_camera"]
+[ext_resource type="Script" path="res://scripts/combat/FighterAI.gd" id="5_ai"]
+[ext_resource type="Script" path="res://scripts/audio/FightAudio.gd" id="6_audio"]
+[ext_resource type="PackedScene" path="res://scenes/ui/FightHUD.tscn" id="7_hud"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="TempleArena" parent="." instance=ExtResource("2_arena")]
+
+[node name="Player1" parent="." instance=ExtResource("3_fighter")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0, 0)
+player_id = 1
+fighter_name = "Master Liang"
+robe_color = Color(0.95, 0.56, 0.08, 1)
+sash_color = Color(0.75, 0.14, 0.12, 1)
+chi_color = Color(1, 0.8, 0.22, 1)
+is_ai = false
+
+[node name="Player2" parent="." instance=ExtResource("3_fighter")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0, 0)
+player_id = 2
+fighter_name = "Master Shen"
+robe_color = Color(0.72, 0.11, 0.13, 1)
+sash_color = Color(0.14, 0.12, 0.16, 1)
+chi_color = Color(0.28, 0.78, 1, 1)
+is_ai = true
+
+[node name="FightCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.996195, 0.0871557, 0, -0.0871557, 0.996195, 0, 2.05, 9.6)
+current = true
+fov = 48.0
+script = ExtResource("4_camera")
+
+[node name="FighterAI" type="Node" parent="."]
+script = ExtResource("5_ai")
+
+[node name="FightAudio" type="Node" parent="."]
+script = ExtResource("6_audio")
+
+[node name="FightHUD" parent="." instance=ExtResource("7_hud")]
