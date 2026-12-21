@@ -3,10 +3,10 @@ shader_type canvas_item;
 uniform sampler2D screen_texture : hint_screen_texture, filter_nearest;
 
 uniform bool enabled = true;
-uniform vec2 target_resolution = vec2(426.0, 240.0);
-uniform float color_levels = 32.0;
-uniform float dither_strength = 0.85;
-uniform float scanline_strength = 0.08;
+uniform vec2 target_resolution = vec2(640.0, 360.0);
+uniform float color_levels = 40.0;
+uniform float dither_strength = 0.35;
+uniform float scanline_strength = 0.05;
 
 float bayer4x4(vec2 pos) {
 	int x = int(mod(floor(pos.x), 4.0));

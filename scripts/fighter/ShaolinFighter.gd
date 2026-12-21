@@ -33,6 +33,10 @@ const CHI_PROJECTILE_SCRIPT := preload("res://scripts/fighter/ChiProjectile.gd")
 
 const GRAVITY: float = 28.0
 const MOVE_SPEED: float = 5.4
+const ACCEL: float = 38.0
+const DECEL: float = 32.0
+const AIR_ACCEL: float = 16.0
+const INPUT_BUFFER_TIME: float = 0.16
 const DASH_SPEED: float = 12.2
 const DASH_DURATION: float = 0.28
 const DASH_COOLDOWN: float = 0.36
@@ -78,6 +82,9 @@ var _attack_has_hit: bool = false
 var _projectile_spawned: bool = false
 var _queued_light: bool = false
 var _queued_heavy: bool = false
+var _buffered_action: String = ""
+var _buffer_timer: float = 0.0
+var _move_lean := Vector2.ZERO
 var _air_kick_heavy: bool = false
 var _hit_flash_timer: float = 0.0
 var _shield_flash_timer: float = 0.0
@@ -254,6 +261,9 @@ func reset_for_round(spawn_pos: Vector3, face_dir: int) -> void:
 	_projectile_spawned = false
 	_queued_light = false
 	_queued_heavy = false
+	_buffered_action = ""
+	_buffer_timer = 0.0
+	_move_lean = Vector2.ZERO
 	_air_kick_heavy = false
 	_hit_flash_timer = 0.0
 	_shield_flash_timer = 0.0
@@ -349,6 +359,8 @@ func apply_hit(damage: float, knockback: Vector3, hitstun: float, is_heavy: bool
 	_set_hit_flash(true)
 	_queued_light = false
 	_queued_heavy = false
+	_buffered_action = ""
+	_buffer_timer = 0.0
 	_attack_has_hit = true
 	_spawn_hit_sparks(spawn_pos, Color(1.0, 0.85, 0.25) if is_heavy else Color(1.0, 0.96, 0.72), is_heavy)
 
@@ -403,6 +415,8 @@ func play_intro() -> void:
 	velocity = Vector3.ZERO
 	_queued_light = false
 	_queued_heavy = false
+	_buffered_action = ""
+	_buffer_timer = 0.0
 	_update_facing_opponent()
 
 
@@ -414,6 +428,8 @@ func play_victory() -> void:
 	velocity = Vector3.ZERO
 	_queued_light = false
 	_queued_heavy = false
+	_buffered_action = ""
+	_buffer_timer = 0.0
 	_update_facing_opponent()
 
 
@@ -437,6 +453,11 @@ func _physics_process(delta: float) -> void:
 		_tap_left_timer -= delta
 	if _tap_right_timer > 0.0:
 		_tap_right_timer -= delta
+	if _buffer_timer > 0.0:
+		_buffer_timer -= delta
+		if _buffer_timer <= 0.0:
+			_buffer_timer = 0.0
+			_buffered_action = ""
 
 	# Snapshot DualSense buttons for edge detection
 	_update_joy_buttons()
@@ -571,6 +592,21 @@ func _physics_process(delta: float) -> void:
 	_right_shift_just_pressed = false
 	_clear_ai_triggers()
 
+	# Record fresh inputs into the 0.16s input buffer so combos chain seamlessly
+	if can_act and _state != State.KO:
+		if special_pressed:
+			_buffer_input("special")
+		elif (block_held or down_held) and heavy_pressed:
+			_buffer_input("uppercut")
+		elif (block_held or down_held) and light_pressed:
+			_buffer_input("sweep")
+		elif heavy_pressed:
+			_buffer_input("heavy")
+		elif light_pressed:
+			_buffer_input("light")
+		elif dodge_requested:
+			_buffer_input("dodge")
+
 	# Weapon speed multiplier scales attack frame timings
 	var w_spd: float = maxf(0.5, float(_weapon_stats.get("speed", 1.0)))
 	var w_inv_spd: float = 1.0 / w_spd
@@ -589,21 +625,33 @@ func _physics_process(delta: float) -> void:
 	match _state:
 		State.IDLE, State.WALK, State.BLOCK:
 			_update_facing_opponent()
-			if special_pressed and chi >= SPECIAL_CHI_COST and is_on_floor():
+			var buf_special: bool = special_pressed or _buffered_action == "special"
+			var buf_uppercut: bool = ((block_held or down_held) and heavy_pressed) or _buffered_action == "uppercut"
+			var buf_sweep: bool = ((block_held or down_held) and light_pressed) or _buffered_action == "sweep"
+			var buf_heavy: bool = heavy_pressed or _buffered_action == "heavy"
+			var buf_light: bool = light_pressed or _buffered_action == "light"
+			var buf_dodge: bool = dodge_requested or (_buffered_action == "dodge" and _dash_cooldown <= 0.0)
+			if buf_special and chi >= SPECIAL_CHI_COST and is_on_floor():
+				_clear_input_buffer()
 				_start_attack(State.SPECIAL)
-			elif (block_held or down_held) and heavy_pressed and is_on_floor():
+			elif buf_uppercut and is_on_floor():
+				_clear_input_buffer()
 				_start_attack(State.UPPERCUT)
-			elif (block_held or down_held) and light_pressed and is_on_floor():
+			elif buf_sweep and is_on_floor():
+				_clear_input_buffer()
 				_start_attack(State.LOW_SWEEP)
-			elif heavy_pressed and is_on_floor():
+			elif buf_heavy and is_on_floor():
+				_clear_input_buffer()
 				_start_attack(State.HEAVY)
-			elif light_pressed:
+			elif buf_light:
+				_clear_input_buffer()
 				_start_attack(State.LIGHT_1)
 			elif block_held and is_on_floor():
 				_state = State.BLOCK
-				velocity.x = move_toward(velocity.x, 0.0, 24.0 * delta)
-				velocity.z = move_toward(velocity.z, 0.0, 24.0 * delta)
+				velocity.x = move_toward(velocity.x, 0.0, DECEL * delta)
+				velocity.z = move_toward(velocity.z, 0.0, DECEL * delta)
 			elif jump_pressed and is_on_floor():
+				_clear_input_buffer()
 				_state = State.JUMP
 				_state_time = 0.0
 				velocity.y = JUMP_VELOCITY
@@ -611,16 +659,17 @@ func _physics_process(delta: float) -> void:
 				velocity.z = move_vec.z * MOVE_SPEED
 				var puff_dir: Vector3 = -move_vec if move_vec.length() > 0.1 else Vector3.ZERO
 				_spawn_dust_puff(global_position, puff_dir, 1.0)
-			elif dodge_requested and is_on_floor():
-				_start_dash(dodge_dir)
+			elif buf_dodge and is_on_floor():
+				_clear_input_buffer()
+				_start_dash(dodge_dir if dodge_dir.length_squared() > 0.01 else (move_vec.normalized() if move_vec.length_squared() > 0.04 else _facing_dir))
 			elif move_vec.length() > 0.1:
 				_state = State.WALK
-				velocity.x = move_toward(velocity.x, move_vec.x * MOVE_SPEED, 36.0 * delta)
-				velocity.z = move_toward(velocity.z, move_vec.z * MOVE_SPEED, 36.0 * delta)
+				velocity.x = move_toward(velocity.x, move_vec.x * MOVE_SPEED, ACCEL * delta)
+				velocity.z = move_toward(velocity.z, move_vec.z * MOVE_SPEED, ACCEL * delta)
 			else:
 				_state = State.IDLE
-				velocity.x = move_toward(velocity.x, 0.0, 28.0 * delta)
-				velocity.z = move_toward(velocity.z, 0.0, 28.0 * delta)
+				velocity.x = move_toward(velocity.x, 0.0, DECEL * delta)
+				velocity.z = move_toward(velocity.z, 0.0, DECEL * delta)
 
 		State.INTRO:
 			_update_facing_opponent()
@@ -642,13 +691,17 @@ func _physics_process(delta: float) -> void:
 				_dash_dust_spawned = true
 				_spawn_dust_puff(global_position, -_dash_vec, 0.72)
 			if _state_time >= 0.09:
-				if special_pressed and chi >= SPECIAL_CHI_COST and is_on_floor():
+				if (special_pressed or _buffered_action == "special") and chi >= SPECIAL_CHI_COST and is_on_floor():
+					_clear_input_buffer()
 					_start_attack(State.SPECIAL)
-				elif heavy_pressed and is_on_floor():
+				elif (heavy_pressed or _buffered_action == "heavy") and is_on_floor():
+					_clear_input_buffer()
 					_start_attack(State.HEAVY)
-				elif light_pressed:
+				elif light_pressed or _buffered_action == "light":
+					_clear_input_buffer()
 					_start_attack(State.LIGHT_1)
 				elif jump_pressed and is_on_floor():
+					_clear_input_buffer()
 					_state = State.JUMP
 					_state_time = 0.0
 					velocity.y = JUMP_VELOCITY
@@ -667,12 +720,13 @@ func _physics_process(delta: float) -> void:
 					_state_time = 0.0
 
 		State.JUMP:
-			if (light_pressed or heavy_pressed) and not is_attacking():
-				_air_kick_heavy = heavy_pressed
+			if (light_pressed or heavy_pressed or _buffered_action == "light" or _buffered_action == "heavy") and not is_attacking():
+				_air_kick_heavy = heavy_pressed or _buffered_action == "heavy"
+				_clear_input_buffer()
 				_start_attack(State.AIR_KICK)
 			else:
-				velocity.x = move_toward(velocity.x, move_vec.x * MOVE_SPEED * 0.92, 14.0 * delta)
-				velocity.z = move_toward(velocity.z, move_vec.z * MOVE_SPEED * 0.92, 14.0 * delta)
+				velocity.x = move_toward(velocity.x, move_vec.x * MOVE_SPEED * 0.92, AIR_ACCEL * delta)
+				velocity.z = move_toward(velocity.z, move_vec.z * MOVE_SPEED * 0.92, AIR_ACCEL * delta)
 				if is_on_floor() and _state_time > 0.08:
 					_state = State.IDLE
 					_state_time = 0.0
@@ -695,9 +749,9 @@ func _physics_process(delta: float) -> void:
 		State.LIGHT_1:
 			velocity.x = move_toward(velocity.x, 0.0, 16.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 16.0 * delta)
-			if light_pressed:
+			if light_pressed or _buffered_action == "light":
 				_queued_light = true
-			if heavy_pressed:
+			if heavy_pressed or _buffered_action == "heavy":
 				_queued_heavy = true
 			var l1_kb: float = 2.3 * w_kb
 			_process_melee_active(
@@ -713,19 +767,31 @@ func _physics_process(delta: float) -> void:
 				12.0
 			)
 			if _queued_light and _state_time >= 0.17 * w_inv_spd:
+				_clear_input_buffer()
 				_start_attack(State.LIGHT_2)
 			elif _queued_heavy and _state_time >= 0.20 * w_inv_spd:
+				_clear_input_buffer()
 				_start_attack(State.HEAVY)
+			elif _buffered_action == "special" and chi >= SPECIAL_CHI_COST and is_on_floor() and _state_time >= 0.20 * w_inv_spd:
+				_clear_input_buffer()
+				_start_attack(State.SPECIAL)
+			elif _buffered_action == "dodge" and _dash_cooldown <= 0.0 and is_on_floor() and _state_time >= 0.21 * w_inv_spd:
+				_clear_input_buffer()
+				_start_dash(move_vec.normalized() if move_vec.length_squared() > 0.04 else _facing_dir)
 			elif _state_time >= 0.27 * w_inv_spd:
 				_state = State.IDLE if is_on_floor() else State.JUMP
 				_state_time = 0.0
 
 		State.LIGHT_2:
-			velocity.x = move_toward(velocity.x, 0.0, 16.0 * delta)
-			velocity.z = move_toward(velocity.z, 0.0, 16.0 * delta)
-			if light_pressed:
+			if _state_time < 0.09 * w_inv_spd:
+				velocity.x = move_toward(velocity.x, _facing_dir.x * 3.6, 22.0 * delta)
+				velocity.z = move_toward(velocity.z, _facing_dir.z * 3.6, 22.0 * delta)
+			else:
+				velocity.x = move_toward(velocity.x, 0.0, 16.0 * delta)
+				velocity.z = move_toward(velocity.z, 0.0, 16.0 * delta)
+			if light_pressed or _buffered_action == "light":
 				_queued_light = true
-			if heavy_pressed:
+			if heavy_pressed or _buffered_action == "heavy":
 				_queued_heavy = true
 			var l2_kb: float = 2.9 * w_kb
 			_process_melee_active(
@@ -741,16 +807,28 @@ func _physics_process(delta: float) -> void:
 				12.0
 			)
 			if _queued_light and _state_time >= 0.19 * w_inv_spd:
+				_clear_input_buffer()
 				_start_attack(State.LIGHT_3)
 			elif _queued_heavy and _state_time >= 0.22 * w_inv_spd:
+				_clear_input_buffer()
 				_start_attack(State.HEAVY)
+			elif _buffered_action == "special" and chi >= SPECIAL_CHI_COST and is_on_floor() and _state_time >= 0.22 * w_inv_spd:
+				_clear_input_buffer()
+				_start_attack(State.SPECIAL)
+			elif _buffered_action == "dodge" and _dash_cooldown <= 0.0 and is_on_floor() and _state_time >= 0.24 * w_inv_spd:
+				_clear_input_buffer()
+				_start_dash(move_vec.normalized() if move_vec.length_squared() > 0.04 else _facing_dir)
 			elif _state_time >= 0.31 * w_inv_spd:
 				_state = State.IDLE if is_on_floor() else State.JUMP
 				_state_time = 0.0
 
 		State.LIGHT_3:
-			velocity.x = move_toward(velocity.x, 0.0, 15.0 * delta)
-			velocity.z = move_toward(velocity.z, 0.0, 15.0 * delta)
+			if _state_time < 0.14 * w_inv_spd:
+				velocity.x = move_toward(velocity.x, _facing_dir.x * 4.4, 20.0 * delta)
+				velocity.z = move_toward(velocity.z, _facing_dir.z * 4.4, 20.0 * delta)
+			else:
+				velocity.x = move_toward(velocity.x, 0.0, 15.0 * delta)
+				velocity.z = move_toward(velocity.z, 0.0, 15.0 * delta)
 			var l3_kb: float = 5.8 * w_kb
 			_process_melee_active(
 				0.13 * w_inv_spd,
@@ -769,8 +847,12 @@ func _physics_process(delta: float) -> void:
 				_state_time = 0.0
 
 		State.HEAVY:
-			velocity.x = move_toward(velocity.x, 0.0, 15.0 * delta)
-			velocity.z = move_toward(velocity.z, 0.0, 15.0 * delta)
+			if _state_time < 0.18 * w_inv_spd:
+				velocity.x = move_toward(velocity.x, _facing_dir.x * 5.0, 22.0 * delta)
+				velocity.z = move_toward(velocity.z, _facing_dir.z * 5.0, 22.0 * delta)
+			else:
+				velocity.x = move_toward(velocity.x, 0.0, 15.0 * delta)
+				velocity.z = move_toward(velocity.z, 0.0, 15.0 * delta)
 			var h_kb: float = 7.2 * w_kb
 			_process_melee_active(
 				0.20 * w_inv_spd,
@@ -809,8 +891,12 @@ func _physics_process(delta: float) -> void:
 				_state_time = 0.0
 
 		State.UPPERCUT:
-			velocity.x = move_toward(velocity.x, 0.0, 16.0 * delta)
-			velocity.z = move_toward(velocity.z, 0.0, 16.0 * delta)
+			if _state_time < 0.14 * w_inv_spd:
+				velocity.x = move_toward(velocity.x, _facing_dir.x * 4.2, 22.0 * delta)
+				velocity.z = move_toward(velocity.z, _facing_dir.z * 4.2, 22.0 * delta)
+			else:
+				velocity.x = move_toward(velocity.x, 0.0, 16.0 * delta)
+				velocity.z = move_toward(velocity.z, 0.0, 16.0 * delta)
 			var up_kb: float = 3.6 * w_kb
 			_process_melee_active(
 				0.13 * w_inv_spd,
@@ -904,31 +990,34 @@ func _start_attack(new_state: State) -> void:
 
 	match new_state:
 		State.LIGHT_1:
-			velocity.x = _facing_dir.x * 2.4
-			velocity.z = _facing_dir.z * 2.4
+			velocity.x = _facing_dir.x * 2.5
+			velocity.z = _facing_dir.z * 2.5
 		State.LIGHT_2:
-			velocity.x = _facing_dir.x * 3.1
-			velocity.z = _facing_dir.z * 3.1
+			velocity.x = _facing_dir.x * 3.8
+			velocity.z = _facing_dir.z * 3.8
+			_spawn_dust_puff(global_position, -_facing_dir, 0.55)
 		State.LIGHT_3:
-			velocity.x = _facing_dir.x * 4.2
-			velocity.z = _facing_dir.z * 4.2
+			velocity.x = _facing_dir.x * 4.8
+			velocity.z = _facing_dir.z * 4.8
 			if is_on_floor():
 				velocity.y = 3.2
+			_spawn_dust_puff(global_position, -_facing_dir, 0.85)
 		State.AIR_KICK:
 			var air_spd: float = 7.2 if _air_kick_heavy else 6.4
 			velocity.x = _facing_dir.x * air_spd
 			velocity.z = _facing_dir.z * air_spd
 			velocity.y = maxf(velocity.y, 1.9 if _air_kick_heavy else 1.4)
 		State.HEAVY:
-			velocity.x = _facing_dir.x * 5.2
-			velocity.z = _facing_dir.z * 5.2
+			velocity.x = _facing_dir.x * 5.6
+			velocity.z = _facing_dir.z * 5.6
+			_spawn_dust_puff(global_position, -_facing_dir, 0.95)
 		State.LOW_SWEEP:
 			velocity.x = _facing_dir.x * 4.8
 			velocity.z = _facing_dir.z * 4.8
 			_spawn_dust_puff(global_position, -_facing_dir, 0.9)
 		State.UPPERCUT:
-			velocity.x = _facing_dir.x * 3.8
-			velocity.z = _facing_dir.z * 3.8
+			velocity.x = _facing_dir.x * 4.5
+			velocity.z = _facing_dir.z * 4.5
 			if is_on_floor():
 				velocity.y = 6.2
 			_spawn_dust_puff(global_position, Vector3.ZERO, 1.1)
@@ -937,6 +1026,16 @@ func _start_attack(new_state: State) -> void:
 			chi_changed.emit(player_id, chi, max_chi)
 			velocity.x = 0.0
 			velocity.z = 0.0
+
+
+func _buffer_input(action_name: String) -> void:
+	_buffered_action = action_name
+	_buffer_timer = INPUT_BUFFER_TIME
+
+
+func _clear_input_buffer() -> void:
+	_buffered_action = ""
+	_buffer_timer = 0.0
 
 
 func _process_melee_active(
@@ -1082,6 +1181,8 @@ func _build_visual_rig() -> void:
 	var robe_dark_mat := _make_mat(robe_color.darkened(0.18), 0.90)
 	var sash_mat := _make_mat(sash_color, 0.82)
 	var skin_mat := _make_mat(Color(0.86, 0.65, 0.48), 0.74)
+	var socket_mat := _make_mat(Color(0.60, 0.42, 0.30), 0.86)
+	var brow_mat := _make_mat(Color(0.16, 0.12, 0.09), 0.76)
 	var cream_mat := _make_mat(Color(0.92, 0.87, 0.75), 0.88)
 	var shoe_mat := _make_mat(Color(0.12, 0.10, 0.09), 0.86)
 	var bead_mat := _make_mat(Color(0.36, 0.20, 0.10), 0.62)
@@ -1091,99 +1192,109 @@ func _build_visual_rig() -> void:
 	_visual_root.name = "VisualRoot"
 	add_child(_visual_root)
 
-	# Hips root (pivot for stance height, sway, spin kicks & 360° dodge roll)
+	# Hips root (pivot for stance height, lean, spin kicks & 360° dodge roll)
 	_hips = Node3D.new()
 	_hips.name = "Hips"
 	_hips.position = Vector3(0.0, 0.86, 0.0)
 	_visual_root.add_child(_hips)
 
-	# Angular flared Shaolin kung-fu robe skirt / pelvis block
-	_add_prism(_hips, "RobeSkirt", 0.56, 0.66, 0.40, 0.46, 0.38, 6, robe_dark_mat, Vector3(0.0, -0.09, 0.0))
+	# Flared Gouraud-shaded Shaolin kung-fu robe skirt / pelvis
+	_add_smooth_prism(_hips, "RobeSkirt", 0.54, 0.64, 0.39, 0.45, 0.36, 8, robe_dark_mat, Vector3(0.0, -0.09, 0.0))
 
-	# Thick angular crimson sash belt
-	_add_prism(_hips, "SashBelt", 0.44, 0.52, 0.45, 0.53, 0.13, 6, sash_mat, Vector3(0.0, 0.06, 0.0))
+	# Thick wrapped crimson sash belt + front knot accent
+	_add_smooth_prism(_hips, "SashBelt", 0.42, 0.49, 0.43, 0.50, 0.135, 8, sash_mat, Vector3(0.0, 0.06, 0.0))
+	_add_smooth_prism(_hips, "SashKnot", 0.11, 0.13, 0.09, 0.11, 0.09, 6, sash_mat, Vector3(0.22, 0.055, 0.0))
 
-	# Front hanging angular cloth sash flap
+	# Front hanging cloth sash flap
 	_sash_front_flap = Node3D.new()
 	_sash_front_flap.name = "SashFrontFlap"
 	_sash_front_flap.position = Vector3(0.22, 0.04, 0.0)
 	_hips.add_child(_sash_front_flap)
-	_add_prism(_sash_front_flap, "FrontFlapMesh", 0.04, 0.14, 0.05, 0.20, 0.34, 4, sash_mat, Vector3(0.02, -0.17, 0.0))
+	_add_smooth_prism(_sash_front_flap, "FrontFlapMesh", 0.036, 0.13, 0.046, 0.18, 0.35, 6, sash_mat, Vector3(0.02, -0.175, 0.0))
 
-	# Swaying angular side/back sash tails
+	# Swaying side/back sash tails
 	_sash_tail_a = Node3D.new()
 	_sash_tail_a.name = "SashTailA"
-	_sash_tail_a.position = Vector3(-0.21, 0.05, 0.14)
+	_sash_tail_a.position = Vector3(-0.20, 0.05, 0.13)
 	_hips.add_child(_sash_tail_a)
-	_add_prism(_sash_tail_a, "SashTailAMesh", 0.045, 0.09, 0.035, 0.13, 0.36, 4, sash_mat, Vector3(-0.03, -0.18, 0.0))
+	_add_smooth_prism(_sash_tail_a, "SashTailAMesh", 0.038, 0.08, 0.030, 0.12, 0.37, 6, sash_mat, Vector3(-0.03, -0.185, 0.0))
 
 	_sash_tail_b = Node3D.new()
 	_sash_tail_b.name = "SashTailB"
-	_sash_tail_b.position = Vector3(-0.21, 0.05, -0.12)
+	_sash_tail_b.position = Vector3(-0.20, 0.05, -0.11)
 	_hips.add_child(_sash_tail_b)
-	_add_prism(_sash_tail_b, "SashTailBMesh", 0.042, 0.08, 0.032, 0.11, 0.30, 4, sash_mat, Vector3(-0.03, -0.15, 0.0))
+	_add_smooth_prism(_sash_tail_b, "SashTailBMesh", 0.036, 0.072, 0.028, 0.10, 0.31, 6, sash_mat, Vector3(-0.03, -0.155, 0.0))
 
-	# Broad V-Tapered Angular Torso (Wu-Tang / Tekken 3 silhouette!)
+	# Broad V-Tapered Sculpted Martial-Artist Torso (Wu-Tang: Shaolin Style silhouette)
 	_torso = Node3D.new()
 	_torso.name = "Torso"
 	_torso.position = Vector3(0.0, 0.09, 0.0)
 	_hips.add_child(_torso)
 
-	# 6-sided muscular V-tapered chest (cinched waist -> wide chest/back)
-	_add_prism(_torso, "Chest", 0.38, 0.44, 0.50, 0.68, 0.52, 6, robe_mat, Vector3(0.0, 0.26, 0.0))
-	# Broad angular trapezius/collar wedge bridging shoulders
-	_add_prism(_torso, "UpperShoulderBar", 0.44, 0.66, 0.34, 0.58, 0.11, 6, robe_dark_mat, Vector3(0.0, 0.49, 0.0))
+	# Defined waist -> broad muscular chest & lats (8-sided smooth Gouraud prism)
+	_add_smooth_prism(_torso, "Waist", 0.37, 0.42, 0.40, 0.47, 0.18, 8, robe_dark_mat, Vector3(0.0, 0.09, 0.0))
+	_add_smooth_prism(_torso, "Chest", 0.40, 0.47, 0.49, 0.67, 0.38, 8, robe_mat, Vector3(0.0, 0.33, 0.0))
+	# Rounded muscular trapezius / collar slope bridging shoulders
+	_add_smooth_prism(_torso, "UpperShoulderBar", 0.45, 0.65, 0.28, 0.42, 0.11, 8, robe_dark_mat, Vector3(0.0, 0.52, 0.0))
 
 	# Inner tunic collar & crisp crossed Shaolin lapels
-	_add_box(_torso, "InnerTunic", Vector3(0.07, 0.26, 0.18), cream_mat, Vector3(0.22, 0.39, 0.0))
-	var lapel_l := _add_box(_torso, "LapelL", Vector3(0.06, 0.34, 0.075), sash_mat, Vector3(0.235, 0.34, -0.08))
-	lapel_l.rotation_degrees = Vector3(28.0, 0.0, 0.0)
-	var lapel_r := _add_box(_torso, "LapelR", Vector3(0.06, 0.34, 0.075), sash_mat, Vector3(0.235, 0.34, 0.08))
-	lapel_r.rotation_degrees = Vector3(-28.0, 0.0, 0.0)
+	_add_smooth_prism(_torso, "InnerTunic", 0.06, 0.16, 0.07, 0.18, 0.25, 6, cream_mat, Vector3(0.215, 0.39, 0.0))
+	var lapel_l := _add_box(_torso, "LapelL", Vector3(0.055, 0.35, 0.068), sash_mat, Vector3(0.23, 0.34, -0.078))
+	lapel_l.rotation_degrees = Vector3(26.0, 0.0, 0.0)
+	var lapel_r := _add_box(_torso, "LapelR", Vector3(0.055, 0.35, 0.068), sash_mat, Vector3(0.23, 0.34, 0.078))
+	lapel_r.rotation_degrees = Vector3(-26.0, 0.0, 0.0)
 
-	# Angular low-poly wooden prayer bead necklace (6-sided faceted chunks, zero spheres)
+	# Low-poly wooden prayer bead necklace (smooth Gouraud beads)
 	var beads_root := Node3D.new()
 	beads_root.name = "PrayerBeads"
-	beads_root.position = Vector3(0.04, 0.44, 0.0)
-	beads_root.rotation_degrees = Vector3(0.0, 0.0, -32.0)
+	beads_root.position = Vector3(0.04, 0.45, 0.0)
+	beads_root.rotation_degrees = Vector3(0.0, 0.0, -30.0)
 	_torso.add_child(beads_root)
 	var bead_count: int = 10
 	for i in range(bead_count):
 		var a: float = (float(i) / float(bead_count)) * TAU
-		var bw: float = 0.082 if i == 0 else 0.058
-		var b_pos := Vector3(cos(a) * 0.23, 0.0, sin(a) * 0.24)
-		var bead := _add_prism(beads_root, "Bead_%d" % i, bw, bw, bw, bw, bw * 0.85, 6, bead_mat, b_pos)
+		var bw: float = 0.078 if i == 0 else 0.054
+		var b_pos := Vector3(cos(a) * 0.225, 0.0, sin(a) * 0.235)
+		var bead := _add_smooth_prism(beads_root, "Bead_%d" % i, bw, bw, bw * 0.92, bw * 0.92, bw * 0.85, 6, bead_mat, b_pos)
 		bead.rotation_degrees = Vector3(float(i) * 19.0, float(i) * 37.0, 0.0)
 
-	# Faceted Angular Head (NO round ball head!)
+	# --- Sculpted 8-Sided Gouraud PS1 Human Head (No visor/sunglasses brow bar!) ---
 	_head = Node3D.new()
 	_head.name = "Head"
 	_head.position = Vector3(0.0, 0.56, 0.0)
 	_torso.add_child(_head)
 
-	# Thick angular neck
-	_add_prism(_head, "Neck", 0.17, 0.18, 0.145, 0.155, 0.12, 6, skin_mat, Vector3(0.0, 0.01, 0.0))
-	# Chiseled 6-sided cranium
-	_add_prism(_head, "Skull", 0.30, 0.28, 0.27, 0.25, 0.20, 6, skin_mat, Vector3(0.0, 0.20, 0.0))
-	# Sharp tapered jaw wedge
-	_add_prism(_head, "Jaw", 0.17, 0.15, 0.29, 0.27, 0.12, 6, skin_mat, Vector3(0.03, 0.075, 0.0))
-	# Angular nose ridge
-	_add_prism(_head, "Nose", 0.05, 0.045, 0.025, 0.035, 0.07, 4, skin_mat, Vector3(0.165, 0.125, 0.0))
+	# Real muscular neck joining torso collar cleanly
+	_add_smooth_prism(_head, "Neck", 0.165, 0.175, 0.135, 0.145, 0.14, 8, skin_mat, Vector3(0.0, 0.02, 0.0))
+	# Sculpted 8-sided cranium + rounded crown dome
+	_add_smooth_prism(_head, "Skull", 0.285, 0.26, 0.275, 0.245, 0.19, 8, skin_mat, Vector3(0.0, 0.20, 0.0))
+	_add_smooth_prism(_head, "Crown", 0.275, 0.245, 0.16, 0.15, 0.07, 8, skin_mat, Vector3(-0.005, 0.32, 0.0))
+	# Tapered jawline & chin
+	_add_smooth_prism(_head, "Jaw", 0.175, 0.145, 0.27, 0.245, 0.12, 8, skin_mat, Vector3(0.025, 0.09, 0.0))
+	_add_smooth_prism(_head, "Chin", 0.08, 0.085, 0.11, 0.11, 0.055, 6, skin_mat, Vector3(0.095, 0.048, 0.0))
+	# Sculpted nose bridge
+	var nose := _add_smooth_prism(_head, "Nose", 0.046, 0.040, 0.026, 0.032, 0.072, 6, skin_mat, Vector3(0.148, 0.138, 0.0))
+	nose.rotation_degrees = Vector3(0.0, 0.0, 14.0)
 
-	# Dark angular brow ridge & fierce slit eyes
-	_add_box(_head, "BrowRidge", Vector3(0.07, 0.036, 0.22), eye_mat, Vector3(0.148, 0.182, 0.0))
-	_add_box(_head, "LeftEye", Vector3(0.03, 0.022, 0.052), eye_mat, Vector3(0.152, 0.148, -0.056))
-	_add_box(_head, "RightEye", Vector3(0.03, 0.022, 0.052), eye_mat, Vector3(0.152, 0.148, 0.056))
+	# Subtle shaded eye sockets + focused martial-artist eyes & thin angled brows
+	_add_smooth_prism(_head, "LeftSocket", 0.028, 0.054, 0.024, 0.050, 0.034, 6, socket_mat, Vector3(0.130, 0.168, -0.055))
+	_add_smooth_prism(_head, "RightSocket", 0.028, 0.054, 0.024, 0.050, 0.034, 6, socket_mat, Vector3(0.130, 0.168, 0.055))
+	_add_box(_head, "LeftEye", Vector3(0.018, 0.016, 0.032), eye_mat, Vector3(0.142, 0.166, -0.055))
+	_add_box(_head, "RightEye", Vector3(0.018, 0.016, 0.032), eye_mat, Vector3(0.142, 0.166, 0.055))
+	var lbrow := _add_box(_head, "LeftBrow", Vector3(0.022, 0.014, 0.056), brow_mat, Vector3(0.140, 0.194, -0.056))
+	lbrow.rotation_degrees = Vector3(-12.0, 0.0, 0.0)
+	var rbrow := _add_box(_head, "RightBrow", Vector3(0.022, 0.014, 0.056), brow_mat, Vector3(0.140, 0.194, 0.056))
+	rbrow.rotation_degrees = Vector3(12.0, 0.0, 0.0)
 
-	# Angular low-poly ears
-	_add_prism(_head, "LeftEar", 0.05, 0.04, 0.06, 0.05, 0.09, 4, skin_mat, Vector3(-0.01, 0.14, -0.155))
-	_add_prism(_head, "RightEar", 0.05, 0.04, 0.06, 0.05, 0.09, 4, skin_mat, Vector3(-0.01, 0.14, 0.155))
+	# Compact sculpted ears
+	_add_smooth_prism(_head, "LeftEar", 0.044, 0.034, 0.052, 0.042, 0.082, 6, skin_mat, Vector3(-0.01, 0.155, -0.138))
+	_add_smooth_prism(_head, "RightEar", 0.044, 0.034, 0.052, 0.042, 0.082, 6, skin_mat, Vector3(-0.01, 0.155, 0.138))
 
-	# Faceted cloth headband + angular tails
-	_add_prism(_head, "BrowBand", 0.315, 0.295, 0.31, 0.29, 0.056, 6, sash_mat, Vector3(0.0, 0.215, 0.0))
-	var knot_a := _add_prism(_head, "BandTailA", 0.16, 0.045, 0.06, 0.03, 0.036, 4, sash_mat, Vector3(-0.21, 0.175, 0.04))
+	# Sleek cloth headband / skullcap trim + tapered back tails
+	_add_smooth_prism(_head, "BrowBand", 0.296, 0.270, 0.290, 0.264, 0.050, 8, sash_mat, Vector3(-0.002, 0.238, 0.0))
+	var knot_a := _add_smooth_prism(_head, "BandTailA", 0.15, 0.038, 0.055, 0.026, 0.032, 6, sash_mat, Vector3(-0.20, 0.20, 0.036))
 	knot_a.rotation_degrees = Vector3(0.0, 14.0, 26.0)
-	var knot_b := _add_prism(_head, "BandTailB", 0.14, 0.042, 0.05, 0.028, 0.034, 4, sash_mat, Vector3(-0.20, 0.145, -0.04))
+	var knot_b := _add_smooth_prism(_head, "BandTailB", 0.13, 0.034, 0.045, 0.024, 0.030, 6, sash_mat, Vector3(-0.19, 0.17, -0.036))
 	knot_b.rotation_degrees = Vector3(0.0, -14.0, 40.0)
 
 	# Chi Aura Materials
@@ -1199,79 +1310,79 @@ func _build_visual_rig() -> void:
 	_right_aura_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_right_aura_mat.albedo_color = Color(chi_color.r, chi_color.g, chi_color.b, 0.0)
 
-	# --- Left Arm: LeftShoulder -> LeftUpperArm -> LeftElbow -> LeftForearm -> LeftHandSocket ---
+	# --- Left Arm: Smooth Tapered Muscular Upper Arm, Forearm, Wraps & Compact Sculpted Fist ---
 	_left_arm = Node3D.new()
 	_left_arm.name = "LeftShoulder"
 	_left_arm.position = Vector3(0.0, 0.45, -0.34)
 	_torso.add_child(_left_arm)
-	_add_prism(_left_arm, "LDeltoidCap", 0.21, 0.21, 0.16, 0.17, 0.14, 6, robe_mat, Vector3(0.0, 0.01, 0.0))
-	_add_prism(_left_arm, "LeftUpperArm", 0.16, 0.16, 0.19, 0.19, 0.28, 6, robe_mat, Vector3(0.0, -0.14, 0.0))
+	_add_smooth_prism(_left_arm, "LDeltoidCap", 0.185, 0.185, 0.145, 0.155, 0.13, 8, robe_mat, Vector3(0.0, 0.015, 0.0))
+	_add_smooth_prism(_left_arm, "LeftUpperArm", 0.138, 0.138, 0.178, 0.178, 0.28, 8, robe_mat, Vector3(0.0, -0.14, 0.0))
 
 	_left_elbow = Node3D.new()
 	_left_elbow.name = "LeftElbow"
 	_left_elbow.position = Vector3(0.0, -0.28, 0.0)
 	_left_arm.add_child(_left_elbow)
-	_add_prism(_left_elbow, "LeftForearm", 0.125, 0.125, 0.155, 0.155, 0.26, 6, skin_mat, Vector3(0.0, -0.13, 0.0))
-	_add_prism(_left_elbow, "LWristWrap", 0.138, 0.138, 0.142, 0.142, 0.105, 6, cream_mat, Vector3(0.0, -0.21, 0.0))
-	# Chunky blocky square fist
-	_add_box(_left_elbow, "LeftFist", Vector3(0.145, 0.135, 0.135), skin_mat, Vector3(0.01, -0.30, 0.0))
+	_add_smooth_prism(_left_elbow, "LeftForearm", 0.105, 0.105, 0.142, 0.142, 0.26, 8, skin_mat, Vector3(0.0, -0.13, 0.0))
+	_add_smooth_prism(_left_elbow, "LWristWrap", 0.116, 0.116, 0.128, 0.128, 0.115, 8, cream_mat, Vector3(0.0, -0.205, 0.0))
+	# Compact sculpted fist (not a giant block!)
+	_add_smooth_prism(_left_elbow, "LeftFist", 0.095, 0.090, 0.115, 0.108, 0.11, 8, skin_mat, Vector3(0.008, -0.295, 0.0))
 	_left_hand_socket = Node3D.new()
 	_left_hand_socket.name = "LeftHandSocket"
-	_left_hand_socket.position = Vector3(0.01, -0.30, 0.0)
+	_left_hand_socket.position = Vector3(0.008, -0.295, 0.0)
 	_left_elbow.add_child(_left_hand_socket)
-	_left_chi_aura = _add_prism_fx(_left_elbow, "LeftChiAura", 0.04, 0.04, 0.34, 0.34, 0.36, 4, _left_aura_mat, Vector3(0.01, -0.30, 0.0))
+	_left_chi_aura = _add_prism_fx(_left_elbow, "LeftChiAura", 0.04, 0.04, 0.34, 0.34, 0.36, 6, _left_aura_mat, Vector3(0.008, -0.295, 0.0))
 
-	# --- Right Arm: RightShoulder -> RightUpperArm -> RightElbow -> RightForearm -> RightHandSocket ---
+	# --- Right Arm: Smooth Tapered Muscular Upper Arm, Forearm, Wraps & Compact Sculpted Fist ---
 	_right_arm = Node3D.new()
 	_right_arm.name = "RightShoulder"
 	_right_arm.position = Vector3(0.0, 0.45, 0.34)
 	_torso.add_child(_right_arm)
-	_add_prism(_right_arm, "RDeltoidCap", 0.21, 0.21, 0.16, 0.17, 0.14, 6, robe_mat, Vector3(0.0, 0.01, 0.0))
-	_add_prism(_right_arm, "RightUpperArm", 0.16, 0.16, 0.19, 0.19, 0.28, 6, robe_mat, Vector3(0.0, -0.14, 0.0))
+	_add_smooth_prism(_right_arm, "RDeltoidCap", 0.185, 0.185, 0.145, 0.155, 0.13, 8, robe_mat, Vector3(0.0, 0.015, 0.0))
+	_add_smooth_prism(_right_arm, "RightUpperArm", 0.138, 0.138, 0.178, 0.178, 0.28, 8, robe_mat, Vector3(0.0, -0.14, 0.0))
 
 	_right_elbow = Node3D.new()
 	_right_elbow.name = "RightElbow"
 	_right_elbow.position = Vector3(0.0, -0.28, 0.0)
 	_right_arm.add_child(_right_elbow)
-	_add_prism(_right_elbow, "RightForearm", 0.125, 0.125, 0.155, 0.155, 0.26, 6, skin_mat, Vector3(0.0, -0.13, 0.0))
-	_add_prism(_right_elbow, "RWristWrap", 0.138, 0.138, 0.142, 0.142, 0.105, 6, cream_mat, Vector3(0.0, -0.21, 0.0))
-	# Chunky blocky square fist
-	_add_box(_right_elbow, "RightFist", Vector3(0.145, 0.135, 0.135), skin_mat, Vector3(0.01, -0.30, 0.0))
+	_add_smooth_prism(_right_elbow, "RightForearm", 0.105, 0.105, 0.142, 0.142, 0.26, 8, skin_mat, Vector3(0.0, -0.13, 0.0))
+	_add_smooth_prism(_right_elbow, "RWristWrap", 0.116, 0.116, 0.128, 0.128, 0.115, 8, cream_mat, Vector3(0.0, -0.205, 0.0))
+	# Compact sculpted fist (not a giant block!)
+	_add_smooth_prism(_right_elbow, "RightFist", 0.095, 0.090, 0.115, 0.108, 0.11, 8, skin_mat, Vector3(0.008, -0.295, 0.0))
 	_right_hand_socket = Node3D.new()
 	_right_hand_socket.name = "RightHandSocket"
-	_right_hand_socket.position = Vector3(0.01, -0.30, 0.0)
+	_right_hand_socket.position = Vector3(0.008, -0.295, 0.0)
 	_right_elbow.add_child(_right_hand_socket)
-	_right_chi_aura = _add_prism_fx(_right_elbow, "RightChiAura", 0.04, 0.04, 0.34, 0.34, 0.36, 4, _right_aura_mat, Vector3(0.01, -0.30, 0.0))
+	_right_chi_aura = _add_prism_fx(_right_elbow, "RightChiAura", 0.04, 0.04, 0.34, 0.34, 0.36, 6, _right_aura_mat, Vector3(0.008, -0.295, 0.0))
 
-	# --- Left Leg: LeftHip -> LeftThigh -> LeftKnee -> LeftShin -> LeftFoot ---
+	# --- Left Leg: Wide Baggy Flared Pants -> Wrapped White Shins -> Sleek Kung-Fu Shoe ---
 	_left_leg = Node3D.new()
 	_left_leg.name = "LeftHip"
 	_left_leg.position = Vector3(0.0, -0.04, -0.165)
 	_hips.add_child(_left_leg)
-	_add_prism(_left_leg, "LeftThigh", 0.22, 0.24, 0.27, 0.29, 0.40, 6, robe_mat, Vector3(0.0, -0.20, 0.0))
+	_add_smooth_prism(_left_leg, "LeftThigh", 0.295, 0.315, 0.245, 0.265, 0.40, 8, robe_mat, Vector3(0.0, -0.20, 0.0))
 
 	_left_knee = Node3D.new()
 	_left_knee.name = "LeftKnee"
 	_left_knee.position = Vector3(0.0, -0.40, 0.0)
 	_left_leg.add_child(_left_knee)
-	_add_prism(_left_knee, "LeftShin", 0.15, 0.15, 0.185, 0.185, 0.36, 6, cream_mat, Vector3(0.0, -0.18, 0.0))
-	_add_prism(_left_knee, "LAnkleBand", 0.16, 0.16, 0.168, 0.168, 0.068, 6, sash_mat, Vector3(0.0, -0.31, 0.0))
-	_add_prism(_left_knee, "LeftFoot", 0.27, 0.14, 0.20, 0.125, 0.095, 4, shoe_mat, Vector3(0.06, -0.39, 0.0))
+	_add_smooth_prism(_left_knee, "LeftShin", 0.128, 0.128, 0.190, 0.190, 0.36, 8, cream_mat, Vector3(0.0, -0.18, 0.0))
+	_add_smooth_prism(_left_knee, "LAnkleBand", 0.138, 0.138, 0.148, 0.148, 0.068, 8, sash_mat, Vector3(0.0, -0.31, 0.0))
+	_add_smooth_prism(_left_knee, "LeftFoot", 0.265, 0.122, 0.190, 0.108, 0.088, 6, shoe_mat, Vector3(0.062, -0.39, 0.0))
 
-	# --- Right Leg: RightHip -> RightThigh -> RightKnee -> RightShin -> RightFoot ---
+	# --- Right Leg: Wide Baggy Flared Pants -> Wrapped White Shins -> Sleek Kung-Fu Shoe ---
 	_right_leg = Node3D.new()
 	_right_leg.name = "RightHip"
 	_right_leg.position = Vector3(0.0, -0.04, 0.165)
 	_hips.add_child(_right_leg)
-	_add_prism(_right_leg, "RightThigh", 0.22, 0.24, 0.27, 0.29, 0.40, 6, robe_mat, Vector3(0.0, -0.20, 0.0))
+	_add_smooth_prism(_right_leg, "RightThigh", 0.295, 0.315, 0.245, 0.265, 0.40, 8, robe_mat, Vector3(0.0, -0.20, 0.0))
 
 	_right_knee = Node3D.new()
 	_right_knee.name = "RightKnee"
 	_right_knee.position = Vector3(0.0, -0.40, 0.0)
 	_right_leg.add_child(_right_knee)
-	_add_prism(_right_knee, "RightShin", 0.15, 0.15, 0.185, 0.185, 0.36, 6, cream_mat, Vector3(0.0, -0.18, 0.0))
-	_add_prism(_right_knee, "RAnkleBand", 0.16, 0.16, 0.168, 0.168, 0.068, 6, sash_mat, Vector3(0.0, -0.31, 0.0))
-	_add_prism(_right_knee, "RightFoot", 0.27, 0.14, 0.20, 0.125, 0.095, 4, shoe_mat, Vector3(0.06, -0.39, 0.0))
+	_add_smooth_prism(_right_knee, "RightShin", 0.128, 0.128, 0.190, 0.190, 0.36, 8, cream_mat, Vector3(0.0, -0.18, 0.0))
+	_add_smooth_prism(_right_knee, "RAnkleBand", 0.138, 0.138, 0.148, 0.148, 0.068, 8, sash_mat, Vector3(0.0, -0.31, 0.0))
+	_add_smooth_prism(_right_knee, "RightFoot", 0.265, 0.122, 0.190, 0.108, 0.088, 6, shoe_mat, Vector3(0.062, -0.39, 0.0))
 
 	# Angular low-poly Chi Block Shield (faceted 6-sided prism barrier)
 	_block_shield_mat = StandardMaterial3D.new()
@@ -1427,7 +1538,7 @@ func _process(delta: float) -> void:
 
 	# Smooth full-3D facing rotation toward opponent
 	var target_yaw: float = atan2(-_facing_dir.z, _facing_dir.x)
-	_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, minf(1.0, delta * 22.0))
+	_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, 1.0 - exp(-22.0 * delta))
 
 	# Default target pose (wide low Shaolin guard)
 	var hips_pos := Vector3(0.0, 0.80, 0.0)
@@ -1889,7 +2000,22 @@ func _process(delta: float) -> void:
 			r_leg_rot = Vector3(0.0, 0.0, 0.12)
 			blend = 14.0
 
-	var w: float = minf(1.0, delta * blend)
+	# Smooth body lean into movement direction (adds weighty Tekken/Sifu fluidity)
+	var right_axis: Vector3 = _facing_dir.cross(Vector3.UP).normalized()
+	var vel_fwd: float = velocity.dot(_facing_dir)
+	var vel_lat: float = velocity.dot(right_axis)
+	var lean_target := Vector2.ZERO
+	if not snap_hips_rot and _state != State.KO:
+		lean_target = Vector2(
+			clampf(vel_lat / MOVE_SPEED, -1.0, 1.0) * 0.09,
+			clampf(-vel_fwd / MOVE_SPEED, -1.0, 1.0) * 0.11
+		)
+	_move_lean = _move_lean.lerp(lean_target, 1.0 - exp(-12.0 * delta))
+	if not snap_hips_rot and _state != State.KO:
+		hips_rot.x += _move_lean.x
+		hips_rot.z += _move_lean.y
+
+	var w: float = 1.0 - exp(-blend * delta)
 	_hips.position = _hips.position.lerp(hips_pos, w)
 	if snap_hips_rot:
 		_hips.rotation = hips_rot
@@ -2103,11 +2229,10 @@ func _spawn_dust_puff(pos: Vector3, dir: Vector3, intensity: float = 1.0) -> voi
 	tween.chain().tween_callback(root.queue_free)
 
 
-func _make_faceted_prism(bw: float, bd: float, tw: float, td: float, h: float, sides: int = 6) -> ArrayMesh:
+func _make_faceted_prism(bw: float, bd: float, tw: float, td: float, h: float, sides: int = 6, smooth_sides: bool = false) -> ArrayMesh:
 	var segs: int = maxi(3, sides)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
 
 	var y_bot: float = -h * 0.5
 	var y_top: float = h * 0.5
@@ -2115,53 +2240,86 @@ func _make_faceted_prism(bw: float, bd: float, tw: float, td: float, h: float, s
 	var brz: float = bd * 0.5
 	var trx: float = tw * 0.5
 	var trz: float = td * 0.5
+	var avg_rx: float = maxf(0.005, (brx + trx) * 0.5)
+	var avg_rz: float = maxf(0.005, (brz + trz) * 0.5)
+	var slope_x: float = (brx - trx) / maxf(0.005, h)
+	var slope_z: float = (brz - trz) / maxf(0.005, h)
 	var bot_c := Vector3(0.0, y_bot, 0.0)
 	var top_c := Vector3(0.0, y_top, 0.0)
 
 	for i in range(segs):
 		var a0: float = (float(i) / float(segs)) * TAU
 		var a1: float = (float(i + 1) / float(segs)) * TAU
-		var b0 := Vector3(cos(a0) * brx, y_bot, sin(a0) * brz)
-		var b1 := Vector3(cos(a1) * brx, y_bot, sin(a1) * brz)
-		var t0 := Vector3(cos(a0) * trx, y_top, sin(a0) * trz)
-		var t1 := Vector3(cos(a1) * trx, y_top, sin(a1) * trz)
+		var c0: float = cos(a0)
+		var s0: float = sin(a0)
+		var c1: float = cos(a1)
+		var s1: float = sin(a1)
+		var b0 := Vector3(c0 * brx, y_bot, s0 * brz)
+		var b1 := Vector3(c1 * brx, y_bot, s1 * brz)
+		var t0 := Vector3(c0 * trx, y_top, s0 * trz)
+		var t1 := Vector3(c1 * trx, y_top, s1 * trz)
 
 		var u0: float = float(i) / float(segs)
 		var u1: float = float(i + 1) / float(segs)
 
 		# Side quad (CW when viewed from outside in Godot 4)
-		var side_n: Vector3 = (t0 - b0).cross(t1 - b0).normalized()
-		st.set_normal(side_n)
-		st.set_uv(Vector2(u0, 1.0))
-		st.add_vertex(b0)
-		st.set_uv(Vector2(u0, 0.0))
-		st.add_vertex(t0)
-		st.set_uv(Vector2(u1, 0.0))
-		st.add_vertex(t1)
+		if smooth_sides:
+			st.set_smooth_group(0)
+			var n0 := Vector3(c0 / avg_rx, (slope_x * absf(c0) + slope_z * absf(s0)), s0 / avg_rz).normalized()
+			var n1 := Vector3(c1 / avg_rx, (slope_x * absf(c1) + slope_z * absf(s1)), s1 / avg_rz).normalized()
+			st.set_normal(n0)
+			st.set_uv(Vector2(u0, 1.0))
+			st.add_vertex(b0)
+			st.set_normal(n0)
+			st.set_uv(Vector2(u0, 0.0))
+			st.add_vertex(t0)
+			st.set_normal(n1)
+			st.set_uv(Vector2(u1, 0.0))
+			st.add_vertex(t1)
 
-		st.set_uv(Vector2(u0, 1.0))
-		st.add_vertex(b0)
-		st.set_uv(Vector2(u1, 0.0))
-		st.add_vertex(t1)
-		st.set_uv(Vector2(u1, 1.0))
-		st.add_vertex(b1)
+			st.set_normal(n0)
+			st.set_uv(Vector2(u0, 1.0))
+			st.add_vertex(b0)
+			st.set_normal(n1)
+			st.set_uv(Vector2(u1, 0.0))
+			st.add_vertex(t1)
+			st.set_normal(n1)
+			st.set_uv(Vector2(u1, 1.0))
+			st.add_vertex(b1)
+		else:
+			st.set_smooth_group(-1)
+			var side_n: Vector3 = (t0 - b0).cross(t1 - b0).normalized()
+			st.set_normal(side_n)
+			st.set_uv(Vector2(u0, 1.0))
+			st.add_vertex(b0)
+			st.set_uv(Vector2(u0, 0.0))
+			st.add_vertex(t0)
+			st.set_uv(Vector2(u1, 0.0))
+			st.add_vertex(t1)
 
-		# Top cap
+			st.set_uv(Vector2(u0, 1.0))
+			st.add_vertex(b0)
+			st.set_uv(Vector2(u1, 0.0))
+			st.add_vertex(t1)
+			st.set_uv(Vector2(u1, 1.0))
+			st.add_vertex(b1)
+
+		# Flat caps
+		st.set_smooth_group(-1)
 		st.set_normal(Vector3.UP)
 		st.set_uv(Vector2(0.5, 0.5))
 		st.add_vertex(top_c)
-		st.set_uv(Vector2(0.5 + cos(a0) * 0.5, 0.5 + sin(a0) * 0.5))
+		st.set_uv(Vector2(0.5 + c0 * 0.5, 0.5 + s0 * 0.5))
 		st.add_vertex(t0)
-		st.set_uv(Vector2(0.5 + cos(a1) * 0.5, 0.5 + sin(a1) * 0.5))
+		st.set_uv(Vector2(0.5 + c1 * 0.5, 0.5 + s1 * 0.5))
 		st.add_vertex(t1)
 
-		# Bottom cap
 		st.set_normal(Vector3.DOWN)
 		st.set_uv(Vector2(0.5, 0.5))
 		st.add_vertex(bot_c)
-		st.set_uv(Vector2(0.5 + cos(a1) * 0.5, 0.5 + sin(a1) * 0.5))
+		st.set_uv(Vector2(0.5 + c1 * 0.5, 0.5 + s1 * 0.5))
 		st.add_vertex(b1)
-		st.set_uv(Vector2(0.5 + cos(a0) * 0.5, 0.5 + sin(a0) * 0.5))
+		st.set_uv(Vector2(0.5 + c0 * 0.5, 0.5 + s0 * 0.5))
 		st.add_vertex(b0)
 
 	return st.commit()
@@ -2206,6 +2364,28 @@ func _add_w_box(parent: Node3D, node_name: String, size: Vector3, mat: Material,
 	m.set_surface_override_material(0, mat)
 	m.position = pos
 	parent.add_child(m)
+	return m
+
+
+func _add_smooth_prism(
+	parent: Node3D,
+	node_name: String,
+	bw: float,
+	bd: float,
+	tw: float,
+	td: float,
+	h: float,
+	sides: int,
+	mat: Material,
+	pos: Vector3
+) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.name = node_name
+	m.mesh = _make_faceted_prism(bw, bd, tw, td, h, sides, true)
+	m.set_surface_override_material(0, mat)
+	m.position = pos
+	parent.add_child(m)
+	_body_meshes.append(m)
 	return m
 
 

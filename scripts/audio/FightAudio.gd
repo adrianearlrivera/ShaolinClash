@@ -4,6 +4,7 @@ extends Node
 const POOL_SIZE: int = 8
 const MIX_RATE: float = 22050.0
 const BUFFER_LENGTH: float = 0.25
+const VOICE_DIR: String = "res://assets/audio/"
 
 enum SoundType {
 	NONE,
@@ -19,6 +20,9 @@ enum SoundType {
 var _players: Array[AudioStreamPlayer] = []
 var _voices: Array[Dictionary] = []
 var _next_slot: int = 0
+var _announcer_player: AudioStreamPlayer = null
+var _shout_player: AudioStreamPlayer = null
+var _voice_cache: Dictionary = {}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -26,6 +30,7 @@ func _ready() -> void:
 	_rng.randomize()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_pool()
+	_build_voice_players()
 
 
 func _build_pool() -> void:
@@ -51,6 +56,84 @@ func _build_pool() -> void:
 			"tail_timer": 0.0,
 			"volume": 1.0,
 		})
+
+
+func _build_voice_players() -> void:
+	_announcer_player = AudioStreamPlayer.new()
+	_announcer_player.name = "AnnouncerVoice"
+	_announcer_player.volume_db = 0.0
+	add_child(_announcer_player)
+
+	_shout_player = AudioStreamPlayer.new()
+	_shout_player.name = "ShoutVoice"
+	_shout_player.volume_db = -1.5
+	add_child(_shout_player)
+
+
+func _load_voice_stream(clip_name: String) -> AudioStream:
+	if _voice_cache.has(clip_name):
+		return _voice_cache[clip_name] as AudioStream
+	var path: String = VOICE_DIR + clip_name + ".wav"
+	if not ResourceLoader.exists(path):
+		return null
+	var res: Resource = load(path)
+	var stream: AudioStream = res as AudioStream
+	if stream != null:
+		_voice_cache[clip_name] = stream
+	return stream
+
+
+func play_announcer(clip_name: String) -> void:
+	if _announcer_player == null:
+		return
+	var stream: AudioStream = _load_voice_stream(clip_name)
+	if stream == null:
+		return
+	_announcer_player.stop()
+	_announcer_player.stream = stream
+	_announcer_player.pitch_scale = 1.0
+	_announcer_player.play()
+
+
+func play_kiai(heavy: bool = false) -> void:
+	if _shout_player == null:
+		return
+	var clip_name: String = "kiai_1" if _rng.randi() % 2 == 0 else "kiai_2"
+	var stream: AudioStream = _load_voice_stream(clip_name)
+	if stream == null:
+		return
+	_shout_player.stop()
+	_shout_player.stream = stream
+	_shout_player.pitch_scale = _rng.randf_range(0.94, 1.02) if heavy else _rng.randf_range(0.98, 1.08)
+	_shout_player.volume_db = -0.5 if heavy else -2.5
+	_shout_player.play()
+
+
+func play_chi_voice() -> void:
+	if _shout_player == null:
+		return
+	var stream: AudioStream = _load_voice_stream("chi_blast")
+	if stream == null:
+		return
+	_shout_player.stop()
+	_shout_player.stream = stream
+	_shout_player.pitch_scale = 1.0
+	_shout_player.volume_db = -1.0
+	_shout_player.play()
+
+
+func play_intro_quote(player_id: int) -> void:
+	if _shout_player == null:
+		return
+	var clip_name: String = "intro_liang" if player_id == 1 else "intro_shen"
+	var stream: AudioStream = _load_voice_stream(clip_name)
+	if stream == null:
+		return
+	_shout_player.stop()
+	_shout_player.stream = stream
+	_shout_player.pitch_scale = 1.0
+	_shout_player.volume_db = -1.0
+	_shout_player.play()
 
 
 func play_hit(heavy: bool) -> void:

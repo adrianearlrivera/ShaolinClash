@@ -5,7 +5,7 @@ uniform vec4 albedo_color : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable;
 uniform bool use_texture = true;
 uniform vec2 uv_scale = vec2(1.0, 1.0);
-uniform float jitter_resolution = 180.0;
+uniform float jitter_resolution = 380.0;
 uniform vec3 emission_color : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
 

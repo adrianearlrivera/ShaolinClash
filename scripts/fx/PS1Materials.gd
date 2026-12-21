@@ -1,7 +1,7 @@
 class_name PS1Materials
 extends RefCounted
 
-## Procedural PS1-era material, gritty 64x64 pixel texture cache, and faceted low-poly mesh builder.
+## Procedural PS1-era material, painterly 64x64 pixel texture cache, and Gouraud low-poly mesh builder.
 
 const SHADER_PATH: String = "res://shaders/ps1_surface.gdshader"
 const TEX_SIZE: int = 64
@@ -39,7 +39,7 @@ static func make_tapered_limb(
 	top_w: float,
 	top_d: float,
 	height: float,
-	sides: int = 6
+	sides: int = 8
 ) -> ArrayMesh:
 	var segs: int = maxi(sides, 3)
 	var hh: float = height * 0.5
@@ -62,9 +62,9 @@ static func make_tapered_limb(
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
 
-	# Side facets (clockwise winding for Godot 4 front faces)
+	# Smooth Gouraud side walls (group 0 shares vertex normals across adjacent facets)
+	st.set_smooth_group(0)
 	for i in range(segs):
 		var next_i: int = (i + 1) % segs
 		var b0: Vector3 = bot_ring[i]
@@ -89,6 +89,8 @@ static func make_tapered_limb(
 		st.set_uv(Vector2(u1, 0.0))
 		st.add_vertex(t1)
 
+	# Flat caps (-1 disables smoothing across cap rims)
+	st.set_smooth_group(-1)
 	# Top cap (+Y normal, clockwise from above)
 	var top_center := Vector3(0.0, hh, 0.0)
 	for i in range(segs):
@@ -162,74 +164,76 @@ static func _hash01(x: int, y: int, seed_val: int) -> float:
 
 static func _fill_cloth(img: Image) -> void:
 	for y in range(TEX_SIZE):
+		var vy: float = float(y) / float(TEX_SIZE)
 		for x in range(TEX_SIZE):
-			var weave: float = 0.05 if ((x + y) & 1) == 0 else -0.04
-			var warp: float = 0.025 if (x % 4) == 0 else 0.0
-			var weft: float = -0.025 if (y % 4) == 0 else 0.0
-			var fold: float = sin(float(x) * TAU / 32.0 + float(y) * TAU / 64.0) * 0.075
-			var grit: float = (_hash01(x, y, 11) - 0.5) * 0.14
-			var v: float = clampf(0.84 + weave + warp + weft + fold + grit, 0.50, 1.0)
-			var speck: float = _hash01(x, y, 29)
-			if speck < 0.045:
-				v *= 0.72
+			var vx: float = float(x) / float(TEX_SIZE)
+			# Soft painterly cloth-fold shading gradients (no harsh black speckles)
+			var drape: float = sin(vx * TAU * 2.0 + sin(vy * TAU) * 0.45) * 0.065
+			var cross_fold: float = cos(vy * TAU * 2.0 - vx * TAU * 0.5) * 0.035
+			var hem_grad: float = -0.055 * (vy - 0.5)
+			var weave: float = 0.012 if ((x + y) & 1) == 0 else -0.010
+			var brush: float = (_hash01(x >> 2, y >> 2, 11) - 0.5) * 0.035
+			var v: float = clampf(0.90 + drape + cross_fold + hem_grad + weave + brush, 0.72, 1.0)
 			img.set_pixel(x, y, Color(v, v * 0.99, v * 0.96, 1.0))
 
 
 static func _fill_skin(img: Image) -> void:
 	for y in range(TEX_SIZE):
+		var vy: float = float(y) / float(TEX_SIZE)
 		for x in range(TEX_SIZE):
-			var coarse: float = (_hash01(x >> 1, y >> 1, 37) - 0.5) * 0.08
-			var fine: float = (_hash01(x, y, 53) - 0.5) * 0.07
-			var contour: float = sin(float(x) * TAU / 64.0) * 0.04 + cos(float(y) * TAU / 64.0) * 0.03
-			var v: float = clampf(0.90 + coarse + fine + contour, 0.68, 1.0)
-			var warm: float = (_hash01(x, y, 71) - 0.5) * 0.04
+			var vx: float = float(x) / float(TEX_SIZE)
+			# Smooth painterly muscle-shading gradient with subtle warm highlight
+			var muscle: float = sin(vx * TAU) * 0.045 + cos(vy * TAU * 1.0 - 0.6) * 0.040
+			var ridge: float = sin(vx * TAU * 2.0 + vy * TAU * 0.5) * 0.018
+			var soften: float = (_hash01(x >> 2, y >> 2, 37) - 0.5) * 0.022
+			var v: float = clampf(0.93 + muscle + ridge + soften, 0.78, 1.0)
+			var warm: float = sin(vy * TAU) * 0.016
 			img.set_pixel(x, y, Color(
-				clampf(v + warm * 0.6, 0.0, 1.0),
-				clampf(v * 0.97, 0.0, 1.0),
-				clampf(v * 0.92 - warm * 0.5, 0.0, 1.0),
+				clampf(v + warm * 0.8, 0.0, 1.0),
+				clampf(v * 0.975, 0.0, 1.0),
+				clampf(v * 0.935 - warm * 0.6, 0.0, 1.0),
 				1.0
 			))
 
 
 static func _fill_stone(img: Image) -> void:
-	var course_h: int = 16
-	var brick_w: int = 32
+	var course_h: int = 32
+	var slab_w: int = 32
 	for y in range(TEX_SIZE):
 		var course: int = y / course_h
-		var offset_x: int = (brick_w / 2) if (course & 1) == 1 else 0
+		var offset_x: int = (slab_w / 2) if (course & 1) == 1 else 0
 		var ly: int = y % course_h
 		for x in range(TEX_SIZE):
 			var sx: int = (x + offset_x) % TEX_SIZE
-			var lx: int = sx % brick_w
-			var brick_id: int = (course * 7 + (sx / brick_w) * 13)
-			var brick_tone: float = (_hash01(brick_id, course, 101) - 0.5) * 0.16
+			var lx: int = sx % slab_w
+			var slab_id: int = (course * 7 + (sx / slab_w) * 13)
+			var slab_tone: float = (_hash01(slab_id, course, 101) - 0.5) * 0.075
 
-			var grit: float = (_hash01(x, y, 107) - 0.5) * 0.18
-			var blotch: float = (_hash01(x >> 2, y >> 2, 113) - 0.5) * 0.16
-			var v: float = 0.64 + brick_tone + grit + blotch
+			# Smooth weathered concrete mottling & gentle warm top-catch
+			var broad: float = (_hash01(x >> 3, y >> 3, 113) - 0.5) * 0.09
+			var mid: float = (_hash01(x >> 2, y >> 2, 107) - 0.5) * 0.055
+			var fine: float = (_hash01(x, y, 127) - 0.5) * 0.03
+			var weather: float = cos(float(y) * TAU / float(course_h)) * 0.025
+			var v: float = 0.74 + slab_tone + broad + mid + fine + weather
 
-			# Mortar seams
+			# Subtle mortar seams between concrete/temple slabs
 			if ly == 0 or lx == 0:
-				v = 0.24 + (_hash01(x, y, 131) - 0.5) * 0.10
-			# Bright beveled top/left stone edge
+				v = 0.44 + (_hash01(x >> 1, y >> 1, 131) - 0.5) * 0.04
+			# Soft warm light-catching bevel on top/left edges
 			elif ly == 1 or lx == 1:
-				v += 0.14
-			# Darkened bottom/right overhang edge
-			elif ly == course_h - 1 or lx == brick_w - 1:
-				v -= 0.12
+				v += 0.075
+			# Gentle shadow edge on bottom/right seams
+			elif ly == course_h - 1 or lx == slab_w - 1:
+				v -= 0.055
 
-			# Gritty cracks
-			var crack_band: int = (x + (y >> 1) + brick_id * 3) % 23
-			if crack_band == 0 and _hash01(x, y, 149) < 0.55 and ly > 2 and ly < course_h - 2:
-				v *= 0.50
-
-			# Dark grime near mortar lines
-			if ly <= 2 or ly >= course_h - 2:
-				if _hash01(x, y, 163) < 0.35:
-					v *= 0.72
-
-			v = clampf(v, 0.16, 0.98)
-			img.set_pixel(x, y, Color(v * 0.98, v * 0.97, v, 1.0))
+			v = clampf(v, 0.36, 0.96)
+			# Subtle warm sandstone tint to catch overhead golden lighting
+			img.set_pixel(x, y, Color(
+				clampf(v * 1.01, 0.0, 1.0),
+				clampf(v * 0.985, 0.0, 1.0),
+				clampf(v * 0.945, 0.0, 1.0),
+				1.0
+			))
 
 
 static func _fill_wood(img: Image) -> void:

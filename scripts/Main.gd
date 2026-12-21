@@ -34,6 +34,7 @@ var _p2_wins: int = 0
 var _round_timer: float = float(ROUND_TIME_SECONDS)
 var _last_displayed_second: int = ROUND_TIME_SECONDS
 var _round_seq: int = 0
+var _last_chi: Dictionary = {1: 0.0, 2: 0.0}
 
 
 func _ready() -> void:
@@ -161,6 +162,8 @@ func _reset_fighters_for_idle() -> void:
 	player2.reset_for_round(P2_SPAWN, -1)
 	player1.can_act = false
 	player2.can_act = false
+	_last_chi[1] = 0.0
+	_last_chi[2] = 0.0
 	fight_camera.set_targets(player1, player2)
 
 
@@ -203,11 +206,24 @@ func _begin_round(seq: int) -> void:
 		player2.play_intro()
 
 	fight_audio.play_gong()
-	hud.show_banner("ROUND %d" % _round_number, "PREPARE FOR BATTLE", 1.25)
+	var round_clip: String = "round_1"
+	var round_subtext: String = "PREPARE FOR BATTLE"
+	if _round_number == 1:
+		round_clip = "round_1"
+		round_subtext = "Show me your kung fu!"
+		fight_audio.play_intro_quote(1)
+	elif _round_number == 2:
+		round_clip = "round_2"
+	else:
+		round_clip = "final_round"
+		round_subtext = "FINAL ROUND"
+	fight_audio.play_announcer(round_clip)
+	hud.show_banner("ROUND %d" % _round_number, round_subtext, 1.25)
 	await get_tree().create_timer(1.25).timeout
 	if seq != _round_seq:
 		return
 
+	fight_audio.play_announcer("fight")
 	hud.show_banner("FIGHT!", "", 0.85)
 	fight_camera.add_shake(0.18)
 	player1.can_act = true
@@ -266,6 +282,7 @@ func _finish_round(winner_id: int, seq: int) -> void:
 		if player1.has_method("play_victory"):
 			player1.play_victory()
 		fight_audio.play_gong()
+		fight_audio.play_announcer("liang_wins")
 		hud.show_match_end(P1_NAME)
 		return
 	if _p2_wins >= ROUNDS_TO_WIN:
@@ -273,6 +290,7 @@ func _finish_round(winner_id: int, seq: int) -> void:
 		if player2.has_method("play_victory"):
 			player2.play_victory()
 		fight_audio.play_gong()
+		fight_audio.play_announcer("shen_wins")
 		hud.show_match_end(P2_NAME)
 		return
 
@@ -386,6 +404,10 @@ func _on_fighter_health_changed(player_id: int, hp: float, max_hp: float) -> voi
 
 
 func _on_fighter_chi_changed(player_id: int, chi: float, max_chi: float) -> void:
+	var prev_chi: float = float(_last_chi.get(player_id, chi))
+	_last_chi[player_id] = chi
+	if _state == MatchState.FIGHTING and prev_chi - chi >= 20.0:
+		fight_audio.play_chi_voice()
 	hud.update_chi(player_id, chi, max_chi)
 
 
@@ -405,10 +427,13 @@ func _on_fighter_hit_landed(
 
 	if heavy:
 		fight_audio.play_hit(true)
+		fight_audio.play_kiai(true)
 		fight_camera.add_shake(0.55)
 		fight_camera.trigger_hitstop(0.065)
 	else:
 		fight_audio.play_hit(false)
+		if combo >= 2:
+			fight_audio.play_kiai(false)
 		fight_camera.add_shake(0.26)
 		fight_camera.trigger_hitstop(0.035)
 
@@ -425,6 +450,7 @@ func _on_fighter_ko(loser_id: int) -> void:
 	player2.can_act = false
 
 	fight_audio.play_ko()
+	fight_audio.play_announcer("ko")
 	fight_camera.add_shake(0.95)
 	fight_camera.trigger_hitstop(0.14)
 

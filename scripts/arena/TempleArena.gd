@@ -73,6 +73,7 @@ func _ready() -> void:
 	_build_materials()
 	_setup_environment_and_lighting()
 	_build_courtyard_floor()
+	_build_enclosed_courtyard_walls()
 	_build_temple_hall()
 	_build_courtyard_props()
 	_build_braziers()
@@ -357,6 +358,124 @@ func _setup_environment_and_lighting() -> void:
 	arena_spot.spot_attenuation = 1.15
 	arena_spot.shadow_enabled = true
 	add_child(arena_spot)
+
+	# Dramatic warm overhead light pools along the courtyard floor & flanking walls
+	for pool_x in [-5.6, 5.6]:
+		var side_spot := SpotLight3D.new()
+		side_spot.name = "CourtyardPool_%s" % ("Left" if pool_x < 0.0 else "Right")
+		side_spot.position = Vector3(pool_x, 6.8, 0.4)
+		side_spot.rotation_degrees = Vector3(-76.0, 0.0, 14.0 if pool_x < 0.0 else -14.0)
+		side_spot.light_color = Color(1.0, 0.78, 0.50)
+		side_spot.light_energy = 2.8
+		side_spot.spot_range = 12.5
+		side_spot.spot_angle = 44.0
+		side_spot.spot_attenuation = 1.25
+		side_spot.shadow_enabled = false
+		add_child(side_spot)
+
+
+func _build_enclosed_courtyard_walls() -> void:
+	# Encloses left (x = -9.2), right (x = +9.2), and back (z = -5.5) with weathered stone walls,
+	# dark recessed archways, and overhead temple lintels while keeping the fight lane
+	# (x in [-7.5, 7.5], z in [-2.8, 3.4]) and central temple stair opening completely clear.
+	var enclosure := Node3D.new()
+	enclosure.name = "EnclosedCourtyardWalls"
+	add_child(enclosure)
+
+	var mat_recess := PS1Materials.make_ps1_material(Color(0.08, 0.07, 0.08), "stone", Vector2(2.0, 2.0))
+	var mat_wall := PS1Materials.make_ps1_material(Color(0.39, 0.36, 0.33), "stone", Vector2(3.0, 2.0))
+	var mat_wall_trim := PS1Materials.make_ps1_material(Color(0.50, 0.45, 0.39), "stone", Vector2(4.0, 1.0))
+
+	# Side walls: left (x = -9.2) and right (x = +9.2), spanning z = -5.9 to z = +5.1
+	for side_val in [-1.0, 1.0]:
+		var side: float = float(side_val)
+		var wall_x: float = side * 9.2
+		var side_name: String = "Left" if side < 0.0 else "Right"
+		var side_root := Node3D.new()
+		side_root.name = "SideCourtyardWall_%s" % side_name
+		side_root.position = Vector3(wall_x, 0.0, -0.4)
+		enclosure.add_child(side_root)
+
+		# Heavy base plinth & solid outer stone backing wall behind the recesses
+		_add_mesh(side_root, _box_mesh(Vector3(0.90, 0.56, 11.2)), _mat_stone_dark, Vector3(side * 0.12, 0.28, 0.0))
+		_add_mesh(side_root, _box_mesh(Vector3(0.65, 5.2, 11.2)), _mat_stone_dark, Vector3(side * 0.55, 2.6, 0.0))
+
+		# Upper continuous stone lintel & dark overhanging temple eave
+		_add_mesh(side_root, _box_mesh(Vector3(0.95, 1.15, 11.4)), mat_wall, Vector3(0.0, 4.65, 0.0))
+		_add_mesh(side_root, _box_mesh(Vector3(1.12, 0.24, 11.6)), mat_wall_trim, Vector3(-side * 0.06, 4.02, 0.0))
+		_add_mesh(side_root, _box_mesh(Vector3(1.45, 0.24, 11.8)), _mat_wood_dark, Vector3(-side * 0.22, 5.28, 0.0))
+		_add_mesh(side_root, _box_mesh(Vector3(1.70, 0.22, 12.0)), _mat_jade_roof, Vector3(-side * 0.34, 5.52, 0.0), Vector3(0.0, 0.0, side * 16.0))
+
+		# 4 stone pilasters framing 3 dark recessed courtyard archways
+		var pier_zs: Array[float] = [-5.0, -1.7, 1.7, 5.0]
+		for pz in pier_zs:
+			_add_mesh(side_root, _box_mesh(Vector3(0.86, 4.0, 0.96)), mat_wall, Vector3(0.0, 2.0, pz))
+			_add_mesh(side_root, _box_mesh(Vector3(0.98, 0.28, 1.12)), mat_wall_trim, Vector3(-side * 0.04, 0.62, pz))
+			_add_mesh(side_root, _box_mesh(Vector3(0.98, 0.22, 1.12)), mat_wall_trim, Vector3(-side * 0.04, 3.82, pz))
+
+		var arch_zs: Array[float] = [-3.35, 0.0, 3.35]
+		for az in arch_zs:
+			# Deep dark recessed archway backing panel
+			_add_mesh(
+				side_root,
+				_box_mesh(Vector3(0.28, 3.6, 2.48)),
+				mat_recess,
+				Vector3(side * 0.26, 2.2, az),
+				Vector3.ZERO,
+				"",
+				GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+			# Angled stone arch haunches & heavy overhead lintel cap inside each bay
+			_add_mesh(side_root, _box_mesh(Vector3(0.76, 0.32, 2.52)), mat_wall_trim, Vector3(0.0, 3.74, az))
+			_add_mesh(side_root, _box_mesh(Vector3(0.74, 0.26, 0.72)), mat_wall, Vector3(0.0, 3.42, az - 0.98), Vector3(36.0, 0.0, 0.0))
+			_add_mesh(side_root, _box_mesh(Vector3(0.74, 0.26, 0.72)), mat_wall, Vector3(0.0, 3.42, az + 0.98), Vector3(-36.0, 0.0, 0.0))
+			# Subtle timber lattice lintel bar across upper arch recess
+			_add_mesh(side_root, _box_mesh(Vector3(0.18, 0.14, 2.38)), _mat_wood_dark, Vector3(side * 0.14, 3.12, az))
+
+	# Back courtyard walls at z = -5.5 flanking the central temple staircase opening (x in [-2.6, 2.6])
+	for side_val in [-1.0, 1.0]:
+		var side: float = float(side_val)
+		var back_name: String = "Left" if side < 0.0 else "Right"
+		var back_root := Node3D.new()
+		back_root.name = "BackCourtyardWall_%s" % back_name
+		back_root.position = Vector3(side * 6.0, 0.0, -5.5)
+		enclosure.add_child(back_root)
+
+		# Solid backing wall & base plinth (spans |x| from 2.65 to 9.35)
+		_add_mesh(back_root, _box_mesh(Vector3(6.8, 0.56, 0.86)), _mat_stone_dark, Vector3(0.0, 0.28, -0.10))
+		_add_mesh(back_root, _box_mesh(Vector3(6.8, 4.9, 0.58)), _mat_stone_dark, Vector3(0.0, 2.45, -0.44))
+
+		# Continuous upper lintel, trim, and overhanging eave
+		_add_mesh(back_root, _box_mesh(Vector3(7.0, 1.05, 0.92)), mat_wall, Vector3(0.0, 4.42, 0.0))
+		_add_mesh(back_root, _box_mesh(Vector3(7.1, 0.22, 1.06)), mat_wall_trim, Vector3(0.0, 3.84, 0.04))
+		_add_mesh(back_root, _box_mesh(Vector3(7.2, 0.22, 1.32)), _mat_wood_dark, Vector3(0.0, 5.00, 0.16))
+		_add_mesh(back_root, _box_mesh(Vector3(7.35, 0.20, 1.56)), _mat_jade_roof, Vector3(0.0, 5.22, 0.26), Vector3(16.0, 0.0, 0.0))
+
+		# 3 stone pilasters framing 2 dark recessed courtyard archways
+		for lx in [-3.0, 0.0, 3.0]:
+			_add_mesh(back_root, _box_mesh(Vector3(0.92, 3.85, 0.82)), mat_wall, Vector3(lx, 1.92, 0.0))
+			_add_mesh(back_root, _box_mesh(Vector3(1.06, 0.26, 0.94)), mat_wall_trim, Vector3(lx, 0.60, 0.04))
+			_add_mesh(back_root, _box_mesh(Vector3(1.06, 0.20, 0.94)), mat_wall_trim, Vector3(lx, 3.66, 0.04))
+
+		for ax in [-1.5, 1.5]:
+			_add_mesh(
+				back_root,
+				_box_mesh(Vector3(2.12, 3.35, 0.24)),
+				mat_recess,
+				Vector3(ax, 2.05, -0.22),
+				Vector3.ZERO,
+				"",
+				GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+			_add_mesh(back_root, _box_mesh(Vector3(2.22, 0.28, 0.72)), mat_wall_trim, Vector3(ax, 3.56, 0.0))
+			_add_mesh(back_root, _box_mesh(Vector3(0.68, 0.24, 0.70)), mat_wall, Vector3(ax - 0.82, 3.28, 0.0), Vector3(0.0, 0.0, 36.0))
+			_add_mesh(back_root, _box_mesh(Vector3(0.68, 0.24, 0.70)), mat_wall, Vector3(ax + 0.82, 3.28, 0.0), Vector3(0.0, 0.0, -36.0))
+			_add_mesh(back_root, _box_mesh(Vector3(2.04, 0.14, 0.16)), _mat_wood_dark, Vector3(ax, 2.98, -0.10))
+
+	# Overhead stone archway lintel spanning above the central temple staircase opening (z = -5.5)
+	_add_mesh(enclosure, _box_mesh(Vector3(5.6, 0.68, 0.92)), mat_wall, Vector3(0.0, 4.78, -5.5))
+	_add_mesh(enclosure, _box_mesh(Vector3(5.8, 0.22, 1.08)), mat_wall_trim, Vector3(0.0, 4.38, -5.46))
+	_add_mesh(enclosure, _box_mesh(Vector3(6.0, 0.20, 1.24)), _mat_wood_dark, Vector3(0.0, 5.18, -5.42))
 
 
 func _build_courtyard_floor() -> void:
@@ -1024,14 +1143,14 @@ func _build_trees() -> void:
 	foliage.name = "MountainTrees"
 	add_child(foliage)
 
-	# Flanking courtyard ancient mountain pines & sakura cherry trees (x = ±7.8..±10.5, z = -2.5..-7.0)
-	_build_mountain_pine(foliage, Vector3(-8.8, 0.0, -3.5), 1.08, 12.0, "Pine_LeftFront")
-	_build_sakura_tree(foliage, Vector3(-9.7, 0.0, -5.6), 1.15, -14.0, "Sakura_LeftBack")
-	_build_mountain_pine(foliage, Vector3(-8.2, 0.0, -6.7), 0.92, 26.0, "Pine_LeftRear")
+	# Flanking mountain pines & sakura cherry trees framing outside the enclosed courtyard walls
+	_build_mountain_pine(foliage, Vector3(-11.0, 0.0, -3.5), 1.22, 12.0, "Pine_LeftFront")
+	_build_sakura_tree(foliage, Vector3(-11.6, 0.0, -6.2), 1.28, -14.0, "Sakura_LeftBack")
+	_build_mountain_pine(foliage, Vector3(-10.4, 0.0, -7.8), 1.12, 26.0, "Pine_LeftRear")
 
-	_build_sakura_tree(foliage, Vector3(8.7, 0.0, -3.4), 1.10, 16.0, "Sakura_RightFront")
-	_build_mountain_pine(foliage, Vector3(9.8, 0.0, -5.5), 1.18, -18.0, "Pine_RightBack")
-	_build_sakura_tree(foliage, Vector3(8.1, 0.0, -6.6), 0.90, -24.0, "Sakura_RightRear")
+	_build_sakura_tree(foliage, Vector3(11.0, 0.0, -3.4), 1.24, 16.0, "Sakura_RightFront")
+	_build_mountain_pine(foliage, Vector3(11.6, 0.0, -6.0), 1.30, -18.0, "Pine_RightBack")
+	_build_sakura_tree(foliage, Vector3(10.4, 0.0, -7.6), 1.10, -24.0, "Sakura_RightRear")
 
 
 func _build_mountain_pine(parent: Node, pos: Vector3, s: float, rot_y_deg: float, node_name: String) -> void:

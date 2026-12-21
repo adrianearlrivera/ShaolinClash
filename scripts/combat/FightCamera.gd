@@ -14,11 +14,11 @@ signal camera_mode_changed(label: String)
 @export var max_z: float = 12.5
 
 @export_group("Third Person")
-@export var tp_distance: float = 4.4
-@export var tp_height: float = 2.35
-@export var tp_shoulder_offset: float = 0.65
-@export var tp_look_bias: float = 0.65
-@export var tp_look_height: float = 1.35
+@export var tp_distance: float = 3.25
+@export var tp_height: float = 1.75
+@export var tp_shoulder_offset: float = 2.75
+@export var tp_look_bias: float = 0.5
+@export var tp_look_height: float = 1.05
 @export var tp_min_x: float = -9.5
 @export var tp_max_x: float = 9.5
 @export var tp_min_z: float = -3.8
@@ -36,8 +36,8 @@ var _p2: Node3D = null
 
 var _shake: float = 0.0
 var _shake_time: float = 0.0
-var _base_pos: Vector3 = Vector3(0.0, 2.35, 6.0)
-var _look_pos: Vector3 = Vector3(0.0, 1.35, 0.0)
+var _base_pos: Vector3 = Vector3(-4.2, 1.75, 3.2)
+var _look_pos: Vector3 = Vector3(0.0, 1.05, 0.0)
 var _last_fwd: Vector3 = Vector3(1.0, 0.0, 0.0)
 
 var _hitstop_active: bool = false
@@ -172,7 +172,12 @@ func _compute_third_person_pose() -> Dictionary:
 		var right: Vector3 = fwd.cross(Vector3.UP).normalized()
 		var mid_y: float = (p1_pos.y + p2_pos.y) * 0.5
 
-		var desired_pos := p1_pos - fwd * tp_distance + right * tp_shoulder_offset
+		# Cinematic 3/4 diagonal duel angle (~40 deg off P1's flank) so both
+		# fighters' silhouettes, stances, and weapons stay visible side-by-side.
+		var extra_dist: float = clampf((dist_xz - 2.2) * 0.38, 0.0, 2.2)
+		var back_dist: float = tp_distance + extra_dist * 0.8
+		var side_dist: float = tp_shoulder_offset + extra_dist * 0.72
+		var desired_pos := p1_pos - fwd * back_dist + right * side_dist
 		desired_pos.x = clampf(desired_pos.x, tp_min_x, tp_max_x)
 		desired_pos.z = clampf(desired_pos.z, tp_min_z, tp_max_z)
 		desired_pos.y = maxf(tp_min_y, tp_height + mid_y * 0.25)
@@ -201,7 +206,7 @@ func _compute_third_person_pose() -> Dictionary:
 		var look_p2 := Vector3(p2_only.x, tp_look_height + p2_only.y * 0.35, p2_only.z)
 		return {"pos": pos_p2, "look": look_p2}
 
-	return {"pos": Vector3(-3.8, tp_height, 2.2), "look": Vector3(0.0, tp_look_height, 0.0)}
+	return {"pos": Vector3(-3.4, tp_height, 2.4), "look": Vector3(0.0, tp_look_height, 0.0)}
 
 
 func _compute_side_view_pose() -> Dictionary:
