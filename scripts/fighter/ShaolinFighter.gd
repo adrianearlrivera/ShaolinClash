@@ -1198,56 +1198,102 @@ func _build_visual_rig() -> void:
 	_hips.position = Vector3(0.0, 0.86, 0.0)
 	_visual_root.add_child(_hips)
 
-	# Flared Gouraud-shaded Shaolin kung-fu robe skirt / pelvis
-	_add_smooth_prism(_hips, "RobeSkirt", 0.54, 0.64, 0.39, 0.45, 0.36, 8, robe_dark_mat, Vector3(0.0, -0.09, 0.0))
+	# Flared Gouraud-shaded Shaolin kung-fu robe skirt / pelvis (multi-ring loft)
+	_add_loft(_hips, "RobeSkirt", [
+		{ "y": -0.27, "rx": 0.245, "rz": 0.305, "x_off": -0.004 },
+		{ "y": -0.17, "rx": 0.215, "rz": 0.268, "x_off": -0.002 },
+		{ "y": -0.06, "rx": 0.182, "rz": 0.232, "x_off": -0.006 },
+		{ "y": 0.04, "rx": 0.156, "rz": 0.205, "x_off": -0.008 },
+	], 8, robe_dark_mat, Vector3.ZERO)
 
-	# Thick wrapped crimson sash belt + front knot accent
-	_add_smooth_prism(_hips, "SashBelt", 0.42, 0.49, 0.43, 0.50, 0.135, 8, sash_mat, Vector3(0.0, 0.06, 0.0))
-	_add_smooth_prism(_hips, "SashKnot", 0.11, 0.13, 0.09, 0.11, 0.09, 6, sash_mat, Vector3(0.22, 0.055, 0.0))
+	# Thick wrapped crimson sash belt + sculpted front knot accent
+	_add_loft(_hips, "SashBelt", [
+		{ "y": -0.01, "rx": 0.190, "rz": 0.238, "x_off": -0.006 },
+		{ "y": 0.045, "rx": 0.206, "rz": 0.252, "x_off": -0.002 },
+		{ "y": 0.105, "rx": 0.198, "rz": 0.242, "x_off": -0.004 },
+		{ "y": 0.140, "rx": 0.168, "rz": 0.214, "x_off": -0.008 },
+	], 8, sash_mat, Vector3.ZERO)
+	_add_loft(_hips, "SashKnot", [
+		{ "y": -0.04, "rx": 0.036, "rz": 0.044, "x_off": 0.0 },
+		{ "y": 0.0, "rx": 0.056, "rz": 0.066, "x_off": 0.008 },
+		{ "y": 0.04, "rx": 0.042, "rz": 0.050, "x_off": 0.002 },
+	], 6, sash_mat, Vector3(0.205, 0.055, 0.0))
 
-	# Front hanging cloth sash flap
+	# Organic tapered front hanging cloth sash flap
 	_sash_front_flap = Node3D.new()
 	_sash_front_flap.name = "SashFrontFlap"
-	_sash_front_flap.position = Vector3(0.22, 0.04, 0.0)
+	_sash_front_flap.position = Vector3(0.21, 0.04, 0.0)
 	_hips.add_child(_sash_front_flap)
-	_add_smooth_prism(_sash_front_flap, "FrontFlapMesh", 0.036, 0.13, 0.046, 0.18, 0.35, 6, sash_mat, Vector3(0.02, -0.175, 0.0))
+	_add_loft(_sash_front_flap, "FrontFlapMesh", [
+		{ "y": -0.36, "rx": 0.014, "rz": 0.062, "x_off": 0.028 },
+		{ "y": -0.22, "rx": 0.020, "rz": 0.078, "x_off": 0.016 },
+		{ "y": -0.08, "rx": 0.022, "rz": 0.086, "x_off": 0.006 },
+		{ "y": 0.01, "rx": 0.018, "rz": 0.068, "x_off": 0.0 },
+	], 6, sash_mat, Vector3(0.01, 0.0, 0.0))
 
-	# Swaying side/back sash tails
+	# Swaying tapered side/back sash tails
 	_sash_tail_a = Node3D.new()
 	_sash_tail_a.name = "SashTailA"
-	_sash_tail_a.position = Vector3(-0.20, 0.05, 0.13)
+	_sash_tail_a.position = Vector3(-0.19, 0.05, 0.13)
 	_hips.add_child(_sash_tail_a)
-	_add_smooth_prism(_sash_tail_a, "SashTailAMesh", 0.038, 0.08, 0.030, 0.12, 0.37, 6, sash_mat, Vector3(-0.03, -0.185, 0.0))
+	_add_loft(_sash_tail_a, "SashTailAMesh", [
+		{ "y": -0.38, "rx": 0.014, "rz": 0.036, "x_off": -0.042 },
+		{ "y": -0.22, "rx": 0.018, "rz": 0.052, "x_off": -0.024 },
+		{ "y": -0.07, "rx": 0.016, "rz": 0.060, "x_off": -0.008 },
+		{ "y": 0.01, "rx": 0.014, "rz": 0.046, "x_off": 0.0 },
+	], 6, sash_mat, Vector3(-0.01, 0.0, 0.0))
 
 	_sash_tail_b = Node3D.new()
 	_sash_tail_b.name = "SashTailB"
-	_sash_tail_b.position = Vector3(-0.20, 0.05, -0.11)
+	_sash_tail_b.position = Vector3(-0.19, 0.05, -0.11)
 	_hips.add_child(_sash_tail_b)
-	_add_smooth_prism(_sash_tail_b, "SashTailBMesh", 0.036, 0.072, 0.028, 0.10, 0.31, 6, sash_mat, Vector3(-0.03, -0.155, 0.0))
+	_add_loft(_sash_tail_b, "SashTailBMesh", [
+		{ "y": -0.32, "rx": 0.012, "rz": 0.032, "x_off": -0.036 },
+		{ "y": -0.18, "rx": 0.016, "rz": 0.046, "x_off": -0.020 },
+		{ "y": -0.06, "rx": 0.015, "rz": 0.052, "x_off": -0.006 },
+		{ "y": 0.01, "rx": 0.012, "rz": 0.040, "x_off": 0.0 },
+	], 6, sash_mat, Vector3(-0.01, 0.0, 0.0))
 
-	# Broad V-Tapered Sculpted Martial-Artist Torso (Wu-Tang: Shaolin Style silhouette)
+	# Broad V-Tapered Sculpted Martial-Artist Torso (continuous 8-ring loft)
 	_torso = Node3D.new()
 	_torso.name = "Torso"
 	_torso.position = Vector3(0.0, 0.09, 0.0)
 	_hips.add_child(_torso)
 
-	# Defined waist -> broad muscular chest & lats (8-sided smooth Gouraud prism)
-	_add_smooth_prism(_torso, "Waist", 0.37, 0.42, 0.40, 0.47, 0.18, 8, robe_dark_mat, Vector3(0.0, 0.09, 0.0))
-	_add_smooth_prism(_torso, "Chest", 0.40, 0.47, 0.49, 0.67, 0.38, 8, robe_mat, Vector3(0.0, 0.33, 0.0))
-	# Rounded muscular trapezius / collar slope bridging shoulders
-	_add_smooth_prism(_torso, "UpperShoulderBar", 0.45, 0.65, 0.28, 0.42, 0.11, 8, robe_dark_mat, Vector3(0.0, 0.52, 0.0))
+	# Single continuous human torso: hips -> narrow waist -> arched ribs -> broad pectorals -> shoulders -> sloping traps -> neck base
+	_add_loft(_torso, "HumanTorso", [
+		{ "y": -0.06, "rx": 0.155, "rz": 0.215, "x_off": -0.005 },
+		{ "y": 0.04, "rx": 0.135, "rz": 0.185, "x_off": -0.012 },
+		{ "y": 0.16, "rx": 0.155, "rz": 0.220, "x_off": -0.002 },
+		{ "y": 0.28, "rx": 0.185, "rz": 0.275, "x_off": 0.016 },
+		{ "y": 0.39, "rx": 0.205, "rz": 0.325, "x_off": 0.028 },
+		{ "y": 0.49, "rx": 0.175, "rz": 0.295, "x_off": 0.012 },
+		{ "y": 0.56, "rx": 0.125, "rz": 0.195, "x_off": 0.004 },
+		{ "y": 0.60, "rx": 0.088, "rz": 0.105, "x_off": 0.0 },
+	], 8, robe_mat, Vector3.ZERO)
 
-	# Inner tunic collar & crisp crossed Shaolin lapels
-	_add_smooth_prism(_torso, "InnerTunic", 0.06, 0.16, 0.07, 0.18, 0.25, 6, cream_mat, Vector3(0.215, 0.39, 0.0))
-	var lapel_l := _add_box(_torso, "LapelL", Vector3(0.055, 0.35, 0.068), sash_mat, Vector3(0.23, 0.34, -0.078))
-	lapel_l.rotation_degrees = Vector3(26.0, 0.0, 0.0)
-	var lapel_r := _add_box(_torso, "LapelR", Vector3(0.055, 0.35, 0.068), sash_mat, Vector3(0.23, 0.34, 0.078))
-	lapel_r.rotation_degrees = Vector3(-26.0, 0.0, 0.0)
+	# Draped kung-fu vest/tunic trim panels & crossed Shaolin lapels hugging pectoral contour
+	_add_loft(_torso, "InnerTunic", [
+		{ "y": 0.27, "rx": 0.028, "rz": 0.072, "x_off": 0.010 },
+		{ "y": 0.39, "rx": 0.036, "rz": 0.095, "x_off": 0.026 },
+		{ "y": 0.50, "rx": 0.030, "rz": 0.082, "x_off": 0.010 },
+	], 6, cream_mat, Vector3(0.202, 0.0, 0.0))
+	var lapel_l := _add_box(_torso, "LapelL", Vector3(0.048, 0.34, 0.064), sash_mat, Vector3(0.222, 0.355, -0.078))
+	lapel_l.rotation_degrees = Vector3(26.0, 0.0, 8.0)
+	var lapel_r := _add_box(_torso, "LapelR", Vector3(0.048, 0.34, 0.064), sash_mat, Vector3(0.222, 0.355, 0.078))
+	lapel_r.rotation_degrees = Vector3(-26.0, 0.0, 8.0)
+
+	# Subtle draped shoulder vest hem accent
+	_add_loft(_torso, "TunicTrim", [
+		{ "y": 0.48, "rx": 0.172, "rz": 0.292, "x_off": 0.012 },
+		{ "y": 0.535, "rx": 0.148, "rz": 0.242, "x_off": 0.006 },
+		{ "y": 0.575, "rx": 0.112, "rz": 0.162, "x_off": 0.002 },
+	], 8, robe_dark_mat, Vector3.ZERO)
 
 	# Low-poly wooden prayer bead necklace (smooth Gouraud beads)
 	var beads_root := Node3D.new()
 	beads_root.name = "PrayerBeads"
-	beads_root.position = Vector3(0.04, 0.45, 0.0)
+	beads_root.position = Vector3(0.055, 0.46, 0.0)
 	beads_root.rotation_degrees = Vector3(0.0, 0.0, -30.0)
 	_torso.add_child(beads_root)
 	var bead_count: int = 10
@@ -1258,43 +1304,71 @@ func _build_visual_rig() -> void:
 		var bead := _add_smooth_prism(beads_root, "Bead_%d" % i, bw, bw, bw * 0.92, bw * 0.92, bw * 0.85, 6, bead_mat, b_pos)
 		bead.rotation_degrees = Vector3(float(i) * 19.0, float(i) * 37.0, 0.0)
 
-	# --- Sculpted 8-Sided Gouraud PS1 Human Head (No visor/sunglasses brow bar!) ---
+	# --- Sculpted Continuous 8-Ring Human Head (oval PS1 cranium, jaw, neck) ---
 	_head = Node3D.new()
 	_head.name = "Head"
 	_head.position = Vector3(0.0, 0.56, 0.0)
 	_torso.add_child(_head)
 
-	# Real muscular neck joining torso collar cleanly
-	_add_smooth_prism(_head, "Neck", 0.165, 0.175, 0.135, 0.145, 0.14, 8, skin_mat, Vector3(0.0, 0.02, 0.0))
-	# Sculpted 8-sided cranium + rounded crown dome
-	_add_smooth_prism(_head, "Skull", 0.285, 0.26, 0.275, 0.245, 0.19, 8, skin_mat, Vector3(0.0, 0.20, 0.0))
-	_add_smooth_prism(_head, "Crown", 0.275, 0.245, 0.16, 0.15, 0.07, 8, skin_mat, Vector3(-0.005, 0.32, 0.0))
-	# Tapered jawline & chin
-	_add_smooth_prism(_head, "Jaw", 0.175, 0.145, 0.27, 0.245, 0.12, 8, skin_mat, Vector3(0.025, 0.09, 0.0))
-	_add_smooth_prism(_head, "Chin", 0.08, 0.085, 0.11, 0.11, 0.055, 6, skin_mat, Vector3(0.095, 0.048, 0.0))
-	# Sculpted nose bridge
-	var nose := _add_smooth_prism(_head, "Nose", 0.046, 0.040, 0.026, 0.032, 0.072, 6, skin_mat, Vector3(0.148, 0.138, 0.0))
-	nose.rotation_degrees = Vector3(0.0, 0.0, 14.0)
+	# Continuous human head loft: neck base -> throat -> chin/jaw -> cheeks/mouth -> temples/eyes -> forehead -> crown
+	_add_loft(_head, "HumanHead", [
+		{ "y": -0.04, "rx": 0.084, "rz": 0.092, "x_off": -0.008 },
+		{ "y": 0.03, "rx": 0.072, "rz": 0.074, "x_off": -0.004 },
+		{ "y": 0.075, "rx": 0.098, "rz": 0.092, "x_off": 0.026 },
+		{ "y": 0.135, "rx": 0.122, "rz": 0.114, "x_off": 0.022 },
+		{ "y": 0.195, "rx": 0.138, "rz": 0.124, "x_off": 0.012 },
+		{ "y": 0.265, "rx": 0.136, "rz": 0.122, "x_off": -0.002 },
+		{ "y": 0.325, "rx": 0.104, "rz": 0.094, "x_off": -0.010 },
+		{ "y": 0.358, "rx": 0.038, "rz": 0.034, "x_off": -0.012 },
+	], 8, skin_mat, Vector3.ZERO)
+
+	# Sculpted nose bridge wedge
+	var nose := _add_loft(_head, "Nose", [
+		{ "y": -0.032, "rx": 0.026, "rz": 0.022, "x_off": 0.008 },
+		{ "y": 0.0, "rx": 0.020, "rz": 0.018, "x_off": 0.004 },
+		{ "y": 0.034, "rx": 0.013, "rz": 0.015, "x_off": -0.004 },
+	], 6, skin_mat, Vector3(0.146, 0.148, 0.0))
+	nose.rotation_degrees = Vector3(0.0, 0.0, 12.0)
 
 	# Subtle shaded eye sockets + focused martial-artist eyes & thin angled brows
-	_add_smooth_prism(_head, "LeftSocket", 0.028, 0.054, 0.024, 0.050, 0.034, 6, socket_mat, Vector3(0.130, 0.168, -0.055))
-	_add_smooth_prism(_head, "RightSocket", 0.028, 0.054, 0.024, 0.050, 0.034, 6, socket_mat, Vector3(0.130, 0.168, 0.055))
-	_add_box(_head, "LeftEye", Vector3(0.018, 0.016, 0.032), eye_mat, Vector3(0.142, 0.166, -0.055))
-	_add_box(_head, "RightEye", Vector3(0.018, 0.016, 0.032), eye_mat, Vector3(0.142, 0.166, 0.055))
-	var lbrow := _add_box(_head, "LeftBrow", Vector3(0.022, 0.014, 0.056), brow_mat, Vector3(0.140, 0.194, -0.056))
+	_add_smooth_prism(_head, "LeftSocket", 0.026, 0.052, 0.022, 0.048, 0.032, 6, socket_mat, Vector3(0.132, 0.178, -0.052))
+	_add_smooth_prism(_head, "RightSocket", 0.026, 0.052, 0.022, 0.048, 0.032, 6, socket_mat, Vector3(0.132, 0.178, 0.052))
+	_add_box(_head, "LeftEye", Vector3(0.018, 0.015, 0.030), eye_mat, Vector3(0.143, 0.176, -0.052))
+	_add_box(_head, "RightEye", Vector3(0.018, 0.015, 0.030), eye_mat, Vector3(0.143, 0.176, 0.052))
+	var lbrow := _add_box(_head, "LeftBrow", Vector3(0.022, 0.014, 0.054), brow_mat, Vector3(0.142, 0.204, -0.054))
 	lbrow.rotation_degrees = Vector3(-12.0, 0.0, 0.0)
-	var rbrow := _add_box(_head, "RightBrow", Vector3(0.022, 0.014, 0.056), brow_mat, Vector3(0.140, 0.194, 0.056))
+	var rbrow := _add_box(_head, "RightBrow", Vector3(0.022, 0.014, 0.054), brow_mat, Vector3(0.142, 0.204, 0.054))
 	rbrow.rotation_degrees = Vector3(12.0, 0.0, 0.0)
 
 	# Compact sculpted ears
-	_add_smooth_prism(_head, "LeftEar", 0.044, 0.034, 0.052, 0.042, 0.082, 6, skin_mat, Vector3(-0.01, 0.155, -0.138))
-	_add_smooth_prism(_head, "RightEar", 0.044, 0.034, 0.052, 0.042, 0.082, 6, skin_mat, Vector3(-0.01, 0.155, 0.138))
+	_add_loft(_head, "LeftEar", [
+		{ "y": -0.036, "rx": 0.022, "rz": 0.014, "x_off": -0.004 },
+		{ "y": 0.0, "rx": 0.030, "rz": 0.018, "x_off": 0.0 },
+		{ "y": 0.038, "rx": 0.024, "rz": 0.015, "x_off": 0.002 },
+	], 6, skin_mat, Vector3(-0.004, 0.165, -0.126))
+	_add_loft(_head, "RightEar", [
+		{ "y": -0.036, "rx": 0.022, "rz": 0.014, "x_off": -0.004 },
+		{ "y": 0.0, "rx": 0.030, "rz": 0.018, "x_off": 0.0 },
+		{ "y": 0.038, "rx": 0.024, "rz": 0.015, "x_off": 0.002 },
+	], 6, skin_mat, Vector3(-0.004, 0.165, 0.126))
 
-	# Sleek cloth headband / skullcap trim + tapered back tails
-	_add_smooth_prism(_head, "BrowBand", 0.296, 0.270, 0.290, 0.264, 0.050, 8, sash_mat, Vector3(-0.002, 0.238, 0.0))
-	var knot_a := _add_smooth_prism(_head, "BandTailA", 0.15, 0.038, 0.055, 0.026, 0.032, 6, sash_mat, Vector3(-0.20, 0.20, 0.036))
+	# Sleek cloth headband hugging oval cranium contour + tapered back tails
+	_add_loft(_head, "BrowBand", [
+		{ "y": 0.218, "rx": 0.144, "rz": 0.130, "x_off": 0.006 },
+		{ "y": 0.244, "rx": 0.146, "rz": 0.132, "x_off": 0.002 },
+		{ "y": 0.268, "rx": 0.142, "rz": 0.128, "x_off": -0.002 },
+	], 8, sash_mat, Vector3.ZERO)
+	var knot_a := _add_loft(_head, "BandTailA", [
+		{ "y": -0.015, "rx": 0.026, "rz": 0.012, "x_off": -0.002 },
+		{ "y": 0.0, "rx": 0.068, "rz": 0.018, "x_off": 0.0 },
+		{ "y": 0.015, "rx": 0.022, "rz": 0.010, "x_off": 0.0 },
+	], 6, sash_mat, Vector3(-0.195, 0.205, 0.036))
 	knot_a.rotation_degrees = Vector3(0.0, 14.0, 26.0)
-	var knot_b := _add_smooth_prism(_head, "BandTailB", 0.13, 0.034, 0.045, 0.024, 0.030, 6, sash_mat, Vector3(-0.19, 0.17, -0.036))
+	var knot_b := _add_loft(_head, "BandTailB", [
+		{ "y": -0.014, "rx": 0.022, "rz": 0.011, "x_off": -0.002 },
+		{ "y": 0.0, "rx": 0.058, "rz": 0.016, "x_off": 0.0 },
+		{ "y": 0.014, "rx": 0.020, "rz": 0.009, "x_off": 0.0 },
+	], 6, sash_mat, Vector3(-0.185, 0.175, -0.036))
 	knot_b.rotation_degrees = Vector3(0.0, -14.0, 40.0)
 
 	# Chi Aura Materials
@@ -1310,79 +1384,175 @@ func _build_visual_rig() -> void:
 	_right_aura_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_right_aura_mat.albedo_color = Color(chi_color.r, chi_color.g, chi_color.b, 0.0)
 
-	# --- Left Arm: Smooth Tapered Muscular Upper Arm, Forearm, Wraps & Compact Sculpted Fist ---
+	# --- Left Arm: Sculpted Muscular 5-Ring Upper Arm, 5-Ring Forearm, Wraps & Sculpted Fist ---
 	_left_arm = Node3D.new()
 	_left_arm.name = "LeftShoulder"
 	_left_arm.position = Vector3(0.0, 0.45, -0.34)
 	_torso.add_child(_left_arm)
-	_add_smooth_prism(_left_arm, "LDeltoidCap", 0.185, 0.185, 0.145, 0.155, 0.13, 8, robe_mat, Vector3(0.0, 0.015, 0.0))
-	_add_smooth_prism(_left_arm, "LeftUpperArm", 0.138, 0.138, 0.178, 0.178, 0.28, 8, robe_mat, Vector3(0.0, -0.14, 0.0))
+	_add_loft(_left_arm, "LeftUpperArm", [
+		{ "y": -0.285, "rx": 0.068, "rz": 0.062, "x_off": -0.002 },
+		{ "y": -0.17, "rx": 0.088, "rz": 0.078, "x_off": 0.012 },
+		{ "y": -0.08, "rx": 0.096, "rz": 0.086, "x_off": 0.006 },
+		{ "y": 0.015, "rx": 0.102, "rz": 0.098, "x_off": 0.004 },
+		{ "y": 0.065, "rx": 0.055, "rz": 0.055, "x_off": 0.0 },
+	], 8, robe_mat, Vector3.ZERO)
 
 	_left_elbow = Node3D.new()
 	_left_elbow.name = "LeftElbow"
 	_left_elbow.position = Vector3(0.0, -0.28, 0.0)
 	_left_arm.add_child(_left_elbow)
-	_add_smooth_prism(_left_elbow, "LeftForearm", 0.105, 0.105, 0.142, 0.142, 0.26, 8, skin_mat, Vector3(0.0, -0.13, 0.0))
-	_add_smooth_prism(_left_elbow, "LWristWrap", 0.116, 0.116, 0.128, 0.128, 0.115, 8, cream_mat, Vector3(0.0, -0.205, 0.0))
-	# Compact sculpted fist (not a giant block!)
-	_add_smooth_prism(_left_elbow, "LeftFist", 0.095, 0.090, 0.115, 0.108, 0.11, 8, skin_mat, Vector3(0.008, -0.295, 0.0))
+	_add_loft(_left_elbow, "LeftForearm", [
+		{ "y": -0.255, "rx": 0.048, "rz": 0.044, "x_off": 0.0 },
+		{ "y": -0.20, "rx": 0.056, "rz": 0.050, "x_off": 0.002 },
+		{ "y": -0.12, "rx": 0.068, "rz": 0.062, "x_off": 0.005 },
+		{ "y": -0.045, "rx": 0.076, "rz": 0.070, "x_off": 0.008 },
+		{ "y": 0.018, "rx": 0.064, "rz": 0.060, "x_off": -0.004 },
+	], 8, skin_mat, Vector3.ZERO)
+	_add_loft(_left_elbow, "LWristWrap", [
+		{ "y": -0.252, "rx": 0.054, "rz": 0.050, "x_off": 0.0 },
+		{ "y": -0.205, "rx": 0.062, "rz": 0.056, "x_off": 0.002 },
+		{ "y": -0.155, "rx": 0.068, "rz": 0.062, "x_off": 0.004 },
+	], 8, cream_mat, Vector3.ZERO)
+	# Sculpted human fist (palm + curled knuckles + inward thumb wedge)
+	_add_loft(_left_elbow, "LeftFist", [
+		{ "y": -0.345, "rx": 0.042, "rz": 0.036, "x_off": 0.006 },
+		{ "y": -0.312, "rx": 0.058, "rz": 0.050, "x_off": 0.010 },
+		{ "y": -0.278, "rx": 0.054, "rz": 0.048, "x_off": 0.004 },
+		{ "y": -0.248, "rx": 0.044, "rz": 0.040, "x_off": 0.0 },
+	], 8, skin_mat, Vector3(0.006, 0.0, 0.0))
+	var l_thumb := _add_loft(_left_elbow, "LeftThumb", [
+		{ "y": -0.024, "rx": 0.018, "rz": 0.016, "x_off": 0.004 },
+		{ "y": 0.0, "rx": 0.022, "rz": 0.018, "x_off": 0.0 },
+		{ "y": 0.024, "rx": 0.016, "rz": 0.014, "x_off": -0.002 },
+	], 6, skin_mat, Vector3(0.046, -0.288, 0.030))
+	l_thumb.rotation_degrees = Vector3(24.0, 0.0, -32.0)
 	_left_hand_socket = Node3D.new()
 	_left_hand_socket.name = "LeftHandSocket"
 	_left_hand_socket.position = Vector3(0.008, -0.295, 0.0)
 	_left_elbow.add_child(_left_hand_socket)
 	_left_chi_aura = _add_prism_fx(_left_elbow, "LeftChiAura", 0.04, 0.04, 0.34, 0.34, 0.36, 6, _left_aura_mat, Vector3(0.008, -0.295, 0.0))
 
-	# --- Right Arm: Smooth Tapered Muscular Upper Arm, Forearm, Wraps & Compact Sculpted Fist ---
+	# --- Right Arm: Sculpted Muscular 5-Ring Upper Arm, 5-Ring Forearm, Wraps & Sculpted Fist ---
 	_right_arm = Node3D.new()
 	_right_arm.name = "RightShoulder"
 	_right_arm.position = Vector3(0.0, 0.45, 0.34)
 	_torso.add_child(_right_arm)
-	_add_smooth_prism(_right_arm, "RDeltoidCap", 0.185, 0.185, 0.145, 0.155, 0.13, 8, robe_mat, Vector3(0.0, 0.015, 0.0))
-	_add_smooth_prism(_right_arm, "RightUpperArm", 0.138, 0.138, 0.178, 0.178, 0.28, 8, robe_mat, Vector3(0.0, -0.14, 0.0))
+	_add_loft(_right_arm, "RightUpperArm", [
+		{ "y": -0.285, "rx": 0.068, "rz": 0.062, "x_off": -0.002 },
+		{ "y": -0.17, "rx": 0.088, "rz": 0.078, "x_off": 0.012 },
+		{ "y": -0.08, "rx": 0.096, "rz": 0.086, "x_off": 0.006 },
+		{ "y": 0.015, "rx": 0.102, "rz": 0.098, "x_off": 0.004 },
+		{ "y": 0.065, "rx": 0.055, "rz": 0.055, "x_off": 0.0 },
+	], 8, robe_mat, Vector3.ZERO)
 
 	_right_elbow = Node3D.new()
 	_right_elbow.name = "RightElbow"
 	_right_elbow.position = Vector3(0.0, -0.28, 0.0)
 	_right_arm.add_child(_right_elbow)
-	_add_smooth_prism(_right_elbow, "RightForearm", 0.105, 0.105, 0.142, 0.142, 0.26, 8, skin_mat, Vector3(0.0, -0.13, 0.0))
-	_add_smooth_prism(_right_elbow, "RWristWrap", 0.116, 0.116, 0.128, 0.128, 0.115, 8, cream_mat, Vector3(0.0, -0.205, 0.0))
-	# Compact sculpted fist (not a giant block!)
-	_add_smooth_prism(_right_elbow, "RightFist", 0.095, 0.090, 0.115, 0.108, 0.11, 8, skin_mat, Vector3(0.008, -0.295, 0.0))
+	_add_loft(_right_elbow, "RightForearm", [
+		{ "y": -0.255, "rx": 0.048, "rz": 0.044, "x_off": 0.0 },
+		{ "y": -0.20, "rx": 0.056, "rz": 0.050, "x_off": 0.002 },
+		{ "y": -0.12, "rx": 0.068, "rz": 0.062, "x_off": 0.005 },
+		{ "y": -0.045, "rx": 0.076, "rz": 0.070, "x_off": 0.008 },
+		{ "y": 0.018, "rx": 0.064, "rz": 0.060, "x_off": -0.004 },
+	], 8, skin_mat, Vector3.ZERO)
+	_add_loft(_right_elbow, "RWristWrap", [
+		{ "y": -0.252, "rx": 0.054, "rz": 0.050, "x_off": 0.0 },
+		{ "y": -0.205, "rx": 0.062, "rz": 0.056, "x_off": 0.002 },
+		{ "y": -0.155, "rx": 0.068, "rz": 0.062, "x_off": 0.004 },
+	], 8, cream_mat, Vector3.ZERO)
+	# Sculpted human fist (palm + curled knuckles + inward thumb wedge)
+	_add_loft(_right_elbow, "RightFist", [
+		{ "y": -0.345, "rx": 0.042, "rz": 0.036, "x_off": 0.006 },
+		{ "y": -0.312, "rx": 0.058, "rz": 0.050, "x_off": 0.010 },
+		{ "y": -0.278, "rx": 0.054, "rz": 0.048, "x_off": 0.004 },
+		{ "y": -0.248, "rx": 0.044, "rz": 0.040, "x_off": 0.0 },
+	], 8, skin_mat, Vector3(0.006, 0.0, 0.0))
+	var r_thumb := _add_loft(_right_elbow, "RightThumb", [
+		{ "y": -0.024, "rx": 0.018, "rz": 0.016, "x_off": 0.004 },
+		{ "y": 0.0, "rx": 0.022, "rz": 0.018, "x_off": 0.0 },
+		{ "y": 0.024, "rx": 0.016, "rz": 0.014, "x_off": -0.002 },
+	], 6, skin_mat, Vector3(0.046, -0.288, -0.030))
+	r_thumb.rotation_degrees = Vector3(-24.0, 0.0, -32.0)
 	_right_hand_socket = Node3D.new()
 	_right_hand_socket.name = "RightHandSocket"
 	_right_hand_socket.position = Vector3(0.008, -0.295, 0.0)
 	_right_elbow.add_child(_right_hand_socket)
 	_right_chi_aura = _add_prism_fx(_right_elbow, "RightChiAura", 0.04, 0.04, 0.34, 0.34, 0.36, 6, _right_aura_mat, Vector3(0.008, -0.295, 0.0))
 
-	# --- Left Leg: Wide Baggy Flared Pants -> Wrapped White Shins -> Sleek Kung-Fu Shoe ---
+	# --- Left Leg: Billowing Baggy Kung-Fu Thigh -> Athletic Wrapped Calf -> Sculpted Kung-Fu Shoe ---
 	_left_leg = Node3D.new()
 	_left_leg.name = "LeftHip"
 	_left_leg.position = Vector3(0.0, -0.04, -0.165)
 	_hips.add_child(_left_leg)
-	_add_smooth_prism(_left_leg, "LeftThigh", 0.295, 0.315, 0.245, 0.265, 0.40, 8, robe_mat, Vector3(0.0, -0.20, 0.0))
+	_add_loft(_left_leg, "LeftThigh", [
+		{ "y": -0.415, "rx": 0.095, "rz": 0.090, "x_off": 0.0 },
+		{ "y": -0.33, "rx": 0.142, "rz": 0.132, "x_off": 0.004 },
+		{ "y": -0.21, "rx": 0.168, "rz": 0.156, "x_off": 0.012 },
+		{ "y": -0.08, "rx": 0.155, "rz": 0.145, "x_off": 0.010 },
+		{ "y": 0.035, "rx": 0.132, "rz": 0.128, "x_off": 0.0 },
+	], 8, robe_mat, Vector3.ZERO)
 
 	_left_knee = Node3D.new()
 	_left_knee.name = "LeftKnee"
 	_left_knee.position = Vector3(0.0, -0.40, 0.0)
 	_left_leg.add_child(_left_knee)
-	_add_smooth_prism(_left_knee, "LeftShin", 0.128, 0.128, 0.190, 0.190, 0.36, 8, cream_mat, Vector3(0.0, -0.18, 0.0))
-	_add_smooth_prism(_left_knee, "LAnkleBand", 0.138, 0.138, 0.148, 0.148, 0.068, 8, sash_mat, Vector3(0.0, -0.31, 0.0))
-	_add_smooth_prism(_left_knee, "LeftFoot", 0.265, 0.122, 0.190, 0.108, 0.088, 6, shoe_mat, Vector3(0.062, -0.39, 0.0))
+	_add_loft(_left_knee, "LeftShin", [
+		{ "y": -0.365, "rx": 0.062, "rz": 0.058, "x_off": 0.0 },
+		{ "y": -0.285, "rx": 0.072, "rz": 0.066, "x_off": -0.004 },
+		{ "y": -0.185, "rx": 0.090, "rz": 0.082, "x_off": -0.012 },
+		{ "y": -0.085, "rx": 0.102, "rz": 0.094, "x_off": -0.018 },
+		{ "y": 0.025, "rx": 0.090, "rz": 0.086, "x_off": 0.008 },
+	], 8, cream_mat, Vector3.ZERO)
+	_add_loft(_left_knee, "LAnkleBand", [
+		{ "y": -0.355, "rx": 0.068, "rz": 0.064, "x_off": 0.0 },
+		{ "y": -0.322, "rx": 0.074, "rz": 0.068, "x_off": -0.002 },
+		{ "y": -0.290, "rx": 0.078, "rz": 0.072, "x_off": -0.004 },
+	], 8, sash_mat, Vector3.ZERO)
+	_add_loft(_left_knee, "LeftFoot", [
+		{ "y": -0.436, "rx": 0.138, "rz": 0.060, "x_off": 0.068 },
+		{ "y": -0.422, "rx": 0.145, "rz": 0.066, "x_off": 0.074 },
+		{ "y": -0.405, "rx": 0.132, "rz": 0.068, "x_off": 0.066 },
+		{ "y": -0.382, "rx": 0.095, "rz": 0.062, "x_off": 0.032 },
+		{ "y": -0.355, "rx": 0.068, "rz": 0.056, "x_off": 0.005 },
+	], 8, shoe_mat, Vector3.ZERO)
 
-	# --- Right Leg: Wide Baggy Flared Pants -> Wrapped White Shins -> Sleek Kung-Fu Shoe ---
+	# --- Right Leg: Billowing Baggy Kung-Fu Thigh -> Athletic Wrapped Calf -> Sculpted Kung-Fu Shoe ---
 	_right_leg = Node3D.new()
 	_right_leg.name = "RightHip"
 	_right_leg.position = Vector3(0.0, -0.04, 0.165)
 	_hips.add_child(_right_leg)
-	_add_smooth_prism(_right_leg, "RightThigh", 0.295, 0.315, 0.245, 0.265, 0.40, 8, robe_mat, Vector3(0.0, -0.20, 0.0))
+	_add_loft(_right_leg, "RightThigh", [
+		{ "y": -0.415, "rx": 0.095, "rz": 0.090, "x_off": 0.0 },
+		{ "y": -0.33, "rx": 0.142, "rz": 0.132, "x_off": 0.004 },
+		{ "y": -0.21, "rx": 0.168, "rz": 0.156, "x_off": 0.012 },
+		{ "y": -0.08, "rx": 0.155, "rz": 0.145, "x_off": 0.010 },
+		{ "y": 0.035, "rx": 0.132, "rz": 0.128, "x_off": 0.0 },
+	], 8, robe_mat, Vector3.ZERO)
 
 	_right_knee = Node3D.new()
 	_right_knee.name = "RightKnee"
 	_right_knee.position = Vector3(0.0, -0.40, 0.0)
 	_right_leg.add_child(_right_knee)
-	_add_smooth_prism(_right_knee, "RightShin", 0.128, 0.128, 0.190, 0.190, 0.36, 8, cream_mat, Vector3(0.0, -0.18, 0.0))
-	_add_smooth_prism(_right_knee, "RAnkleBand", 0.138, 0.138, 0.148, 0.148, 0.068, 8, sash_mat, Vector3(0.0, -0.31, 0.0))
-	_add_smooth_prism(_right_knee, "RightFoot", 0.265, 0.122, 0.190, 0.108, 0.088, 6, shoe_mat, Vector3(0.062, -0.39, 0.0))
+	_add_loft(_right_knee, "RightShin", [
+		{ "y": -0.365, "rx": 0.062, "rz": 0.058, "x_off": 0.0 },
+		{ "y": -0.285, "rx": 0.072, "rz": 0.066, "x_off": -0.004 },
+		{ "y": -0.185, "rx": 0.090, "rz": 0.082, "x_off": -0.012 },
+		{ "y": -0.085, "rx": 0.102, "rz": 0.094, "x_off": -0.018 },
+		{ "y": 0.025, "rx": 0.090, "rz": 0.086, "x_off": 0.008 },
+	], 8, cream_mat, Vector3.ZERO)
+	_add_loft(_right_knee, "RAnkleBand", [
+		{ "y": -0.355, "rx": 0.068, "rz": 0.064, "x_off": 0.0 },
+		{ "y": -0.322, "rx": 0.074, "rz": 0.068, "x_off": -0.002 },
+		{ "y": -0.290, "rx": 0.078, "rz": 0.072, "x_off": -0.004 },
+	], 8, sash_mat, Vector3.ZERO)
+	_add_loft(_right_knee, "RightFoot", [
+		{ "y": -0.436, "rx": 0.138, "rz": 0.060, "x_off": 0.068 },
+		{ "y": -0.422, "rx": 0.145, "rz": 0.066, "x_off": 0.074 },
+		{ "y": -0.405, "rx": 0.132, "rz": 0.068, "x_off": 0.066 },
+		{ "y": -0.382, "rx": 0.095, "rz": 0.062, "x_off": 0.032 },
+		{ "y": -0.355, "rx": 0.068, "rz": 0.056, "x_off": 0.005 },
+	], 8, shoe_mat, Vector3.ZERO)
 
 	# Angular low-poly Chi Block Shield (faceted 6-sided prism barrier)
 	_block_shield_mat = StandardMaterial3D.new()
@@ -2227,6 +2397,160 @@ func _spawn_dust_puff(pos: Vector3, dir: Vector3, intensity: float = 1.0) -> voi
 		tween.tween_property(p_mat, "albedo_color:a", 0.0, dur)
 
 	tween.chain().tween_callback(root.queue_free)
+
+
+func _make_lofted_mesh(rings: Array, sides: int = 8) -> ArrayMesh:
+	var segs: int = maxi(3, sides)
+	var ring_count: int = rings.size()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if ring_count < 2:
+		return st.commit()
+
+	# Precompute vertex positions & angles for every ring so Gouraud normals blend smoothly
+	var verts: Array = []
+	var cos_a: PackedFloat32Array = PackedFloat32Array()
+	var sin_a: PackedFloat32Array = PackedFloat32Array()
+	cos_a.resize(segs)
+	sin_a.resize(segs)
+	for i in range(segs):
+		var a: float = (float(i) / float(segs)) * TAU
+		cos_a[i] = cos(a)
+		sin_a[i] = sin(a)
+
+	var y_min: float = float(rings[0].get("y", 0.0))
+	var y_max: float = float(rings[ring_count - 1].get("y", 0.0))
+	var y_span: float = maxf(0.001, absf(y_max - y_min))
+
+	for r in range(ring_count):
+		var cfg: Dictionary = rings[r]
+		var ry: float = float(cfg.get("y", 0.0))
+		var rx: float = maxf(0.001, float(cfg.get("rx", 0.1)))
+		var rz: float = maxf(0.001, float(cfg.get("rz", rx)))
+		var x_off: float = float(cfg.get("x_off", 0.0))
+		var z_off: float = float(cfg.get("z_off", 0.0))
+		var row: PackedVector3Array = PackedVector3Array()
+		row.resize(segs)
+		for i in range(segs):
+			row[i] = Vector3(x_off + cos_a[i] * rx, ry, z_off + sin_a[i] * rz)
+		verts.append(row)
+
+	# Compute smooth central-difference Gouraud normals across all lofted side rings
+	var norms: Array = []
+	for r in range(ring_count):
+		var r_prev: int = maxi(0, r - 1)
+		var r_next: int = mini(ring_count - 1, r + 1)
+		var row_n: PackedVector3Array = PackedVector3Array()
+		row_n.resize(segs)
+		var row_cur: PackedVector3Array = verts[r]
+		var row_prev: PackedVector3Array = verts[r_prev]
+		var row_next: PackedVector3Array = verts[r_next]
+		for i in range(segs):
+			var i_prev: int = (i - 1 + segs) % segs
+			var i_next: int = (i + 1) % segs
+			var tang_u: Vector3 = row_cur[i_next] - row_cur[i_prev]
+			var tang_v: Vector3 = row_next[i] - row_prev[i]
+			var n: Vector3 = tang_v.cross(tang_u)
+			if n.length_squared() < 0.0000001:
+				n = Vector3(cos_a[i], 0.0, sin_a[i])
+			row_n[i] = n.normalized()
+		norms.append(row_n)
+
+	# Side quads between consecutive rings (smooth group 0, CW front-face winding for Godot 4)
+	st.set_smooth_group(0)
+	for r in range(ring_count - 1):
+		var row0: PackedVector3Array = verts[r]
+		var row1: PackedVector3Array = verts[r + 1]
+		var n_row0: PackedVector3Array = norms[r]
+		var n_row1: PackedVector3Array = norms[r + 1]
+		var v0: float = 1.0 - clampf((float(rings[r].get("y", 0.0)) - y_min) / y_span, 0.0, 1.0)
+		var v1: float = 1.0 - clampf((float(rings[r + 1].get("y", 0.0)) - y_min) / y_span, 0.0, 1.0)
+		for i in range(segs):
+			var i_next: int = (i + 1) % segs
+			var u0: float = float(i) / float(segs)
+			var u1: float = float(i + 1) / float(segs)
+
+			var b0: Vector3 = row0[i]
+			var b1: Vector3 = row0[i_next]
+			var t0: Vector3 = row1[i]
+			var t1: Vector3 = row1[i_next]
+
+			var nb0: Vector3 = n_row0[i]
+			var nb1: Vector3 = n_row0[i_next]
+			var nt0: Vector3 = n_row1[i]
+			var nt1: Vector3 = n_row1[i_next]
+
+			st.set_normal(nb0)
+			st.set_uv(Vector2(u0, v0))
+			st.add_vertex(b0)
+			st.set_normal(nt0)
+			st.set_uv(Vector2(u0, v1))
+			st.add_vertex(t0)
+			st.set_normal(nt1)
+			st.set_uv(Vector2(u1, v1))
+			st.add_vertex(t1)
+
+			st.set_normal(nb0)
+			st.set_uv(Vector2(u0, v0))
+			st.add_vertex(b0)
+			st.set_normal(nt1)
+			st.set_uv(Vector2(u1, v1))
+			st.add_vertex(t1)
+			st.set_normal(nb1)
+			st.set_uv(Vector2(u1, v0))
+			st.add_vertex(b1)
+
+	# Clean closed flat top and bottom caps (smooth group -1, CW winding)
+	var bot_cfg: Dictionary = rings[0]
+	var top_cfg: Dictionary = rings[ring_count - 1]
+	var bot_c := Vector3(float(bot_cfg.get("x_off", 0.0)), float(bot_cfg.get("y", 0.0)), float(bot_cfg.get("z_off", 0.0)))
+	var top_c := Vector3(float(top_cfg.get("x_off", 0.0)), float(top_cfg.get("y", 0.0)), float(top_cfg.get("z_off", 0.0)))
+	var bot_row: PackedVector3Array = verts[0]
+	var top_row: PackedVector3Array = verts[ring_count - 1]
+
+	st.set_smooth_group(-1)
+	for i in range(segs):
+		var i_next: int = (i + 1) % segs
+		var c0: float = cos_a[i]
+		var s0: float = sin_a[i]
+		var c1: float = cos_a[i_next]
+		var s1: float = sin_a[i_next]
+
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(0.5, 0.5))
+		st.add_vertex(top_c)
+		st.set_uv(Vector2(0.5 + c0 * 0.5, 0.5 + s0 * 0.5))
+		st.add_vertex(top_row[i])
+		st.set_uv(Vector2(0.5 + c1 * 0.5, 0.5 + s1 * 0.5))
+		st.add_vertex(top_row[i_next])
+
+		st.set_normal(Vector3.DOWN)
+		st.set_uv(Vector2(0.5, 0.5))
+		st.add_vertex(bot_c)
+		st.set_uv(Vector2(0.5 + c1 * 0.5, 0.5 + s1 * 0.5))
+		st.add_vertex(bot_row[i_next])
+		st.set_uv(Vector2(0.5 + c0 * 0.5, 0.5 + s0 * 0.5))
+		st.add_vertex(bot_row[i])
+
+	return st.commit()
+
+
+func _add_loft(
+	parent: Node3D,
+	node_name: String,
+	rings: Array,
+	sides: int,
+	mat: Material,
+	pos: Vector3
+) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.name = node_name
+	m.mesh = _make_lofted_mesh(rings, sides)
+	m.set_surface_override_material(0, mat)
+	m.position = pos
+	parent.add_child(m)
+	_body_meshes.append(m)
+	return m
 
 
 func _make_faceted_prism(bw: float, bd: float, tw: float, td: float, h: float, sides: int = 6, smooth_sides: bool = false) -> ArrayMesh:

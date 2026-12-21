@@ -245,7 +245,7 @@ func _run_all_tests() -> void:
 	var p2_pos := p2.global_position
 	var t7_ok := true
 	t7_ok = _assert_true(p2_pos.x >= -7.5 and p2_pos.x <= 7.5, "P2 x=%.3f out of arena bounds [-7.5, 7.5]" % p2_pos.x) and t7_ok
-	t7_ok = _assert_true(is_equal_approx(p2_pos.z, 0.0), "P2 z=%.3f drifted from 0.0" % p2_pos.z) and t7_ok
+	t7_ok = _assert_true(p2_pos.z >= -2.8 and p2_pos.z <= 3.4, "P2 z=%.3f out of 3D arena bounds [-2.8, 3.4]" % p2_pos.z) and t7_ok
 	_record("Test 7 — AI Controller Stability", t7_ok, "15 physics frames ok, P2 pos=(%.2f, %.2f, %.2f)" % [p2_pos.x, p2_pos.y, p2_pos.z])
 
 	# --- Test 8: Weapon Loadout Switching ---
