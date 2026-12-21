@@ -9,6 +9,7 @@ extends Area3D
 @export var knockback: Vector3 = Vector3(6.0, 2.8, 0.0)
 
 var direction: int = 1
+var move_direction: Vector3 = Vector3.RIGHT
 var chi_color: Color = Color(1.0, 0.78, 0.2)
 var owner_fighter: Node3D = null
 var target_fighter: Node3D = null
@@ -25,12 +26,23 @@ var _shell_mesh: MeshInstance3D = null
 var _light: OmniLight3D = null
 
 
-func setup(p_owner: Node3D, p_target: Node3D, p_dir: int, p_color: Color, p_damage: float = 16.0) -> void:
+func setup(p_owner: Node3D, p_target: Node3D, p_dir: int, p_color: Color, p_damage: float = 16.0, p_dir_vec: Vector3 = Vector3.ZERO) -> void:
 	owner_fighter = p_owner
 	target_fighter = p_target
-	direction = 1 if p_dir >= 0 else -1
+	if p_dir_vec.length_squared() > 0.001:
+		var flat := Vector3(p_dir_vec.x, 0.0, p_dir_vec.z)
+		if flat.length_squared() > 0.001:
+			move_direction = flat.normalized()
+		else:
+			move_direction = p_dir_vec.normalized()
+		direction = 1 if move_direction.x >= 0.0 else -1
+	else:
+		direction = 1 if p_dir >= 0 else -1
+		move_direction = Vector3(float(direction), 0.0, 0.0)
 	chi_color = p_color
 	damage = p_damage
+	if _visual_root != null:
+		_visual_root.rotation.y = atan2(-move_direction.z, move_direction.x)
 	_apply_color()
 
 
@@ -137,12 +149,12 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 
-	global_position.x += float(direction) * speed * delta
-	global_position.z = 0.0
+	global_position += move_direction * speed * delta
 
 	if _visual_root != null:
 		var pulse: float = 1.0 + sin(_elapsed * 26.0) * 0.1
 		_visual_root.scale = Vector3(pulse, pulse, pulse)
+		_visual_root.rotation.y = atan2(-move_direction.z, move_direction.x)
 		_visual_root.rotation.x += delta * 9.0
 	if _ring_a != null:
 		_ring_a.rotation.y += delta * 14.0
@@ -154,23 +166,27 @@ func _physics_process(delta: float) -> void:
 		_trail_timer = 0.0
 		_spawn_trail_orb()
 
-	# Out of arena bounds check
-	if absf(global_position.x) > 10.5:
+	# Out of arena bounds check (3D XZ)
+	if absf(global_position.x) > 10.5 or absf(global_position.z) > 6.5:
 		queue_free()
 		return
 
-	# Check hit against target fighter
+	# Check hit against target fighter in full 3D
 	if target_fighter != null and is_instance_valid(target_fighter):
 		if target_fighter.has_method("is_ko") and target_fighter.is_ko():
 			return
+		if target_fighter.has_method("is_invulnerable") and target_fighter.is_invulnerable():
+			return
 		var target_center: Vector3 = target_fighter.global_position + Vector3(0.0, 1.0, 0.0)
-		var dx: float = absf(global_position.x - target_center.x)
+		var dx: float = global_position.x - target_center.x
+		var dz: float = global_position.z - target_center.z
+		var dist_xz: float = Vector2(dx, dz).length()
 		var dy: float = absf(global_position.y - target_center.y)
-		if dx <= hit_radius and dy <= 1.05:
+		if dist_xz <= hit_radius and dy <= 1.05:
 			_has_hit = true
 			var hit_pos: Vector3 = (global_position + target_center) * 0.5
-			hit_pos.z = 0.0
-			var kb := Vector3(float(direction) * knockback.x, knockback.y, 0.0)
+			var kb_horiz: float = knockback.x
+			var kb := Vector3(move_direction.x * kb_horiz, knockback.y, move_direction.z * kb_horiz)
 			if target_fighter.has_method("apply_hit"):
 				target_fighter.apply_hit(damage, kb, hitstun, true, owner_fighter, hit_pos)
 			_spawn_impact_sparks(hit_pos, true)

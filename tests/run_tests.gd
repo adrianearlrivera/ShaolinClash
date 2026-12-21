@@ -248,6 +248,65 @@ func _run_all_tests() -> void:
 	t7_ok = _assert_true(is_equal_approx(p2_pos.z, 0.0), "P2 z=%.3f drifted from 0.0" % p2_pos.z) and t7_ok
 	_record("Test 7 — AI Controller Stability", t7_ok, "15 physics frames ok, P2 pos=(%.2f, %.2f, %.2f)" % [p2_pos.x, p2_pos.y, p2_pos.z])
 
+	# --- Test 8: Weapon Loadout Switching ---
+	var weapon_ids := ["staff", "saber", "guandao", "fists"]
+	var t8_ok := true
+	var t8_has_api := p1.has_method("set_weapon")
+	t8_ok = _assert_true(t8_has_api, "Player1 missing set_weapon() method") and t8_ok
+	if t8_has_api:
+		for wid in weapon_ids:
+			p1.call("set_weapon", wid)
+			await _await_process_frames(1)
+			var active_id: Variant = p1.get("weapon_id")
+			t8_ok = _assert_true(str(active_id) == wid, "Expected P1 weapon_id='%s', got '%s'" % [wid, str(active_id)]) and t8_ok
+	_record("Test 8 — Weapon Loadout Switching", t8_ok, "Switched staff -> saber -> guandao -> fists cleanly")
+
+	# --- Test 9: 3D Z-Axis Movement & 3rd-Person Camera Toggle ---
+	var t9_ok := true
+	p1.reset_for_round(Vector3(-2.6, 0.0, 0.0), 1)
+	p1.is_ai = true
+	p1.can_act = true
+	var z_before := p1.global_position.z
+	if p1.has_method("set_ai_move_z"):
+		p1.call("set_ai_move_z", 1.0)
+	elif p1.has_method("set_ai_input"):
+		p1.set_ai_input(0.0, false, false, false, false, false)
+		p1.velocity.z = 4.0
+	await _await_physics_frames(10)
+	var z_after := p1.global_position.z
+	t9_ok = _assert_true(z_after >= -2.8 and z_after <= 3.4, "P1 z=%.3f out of arena bounds [-2.8, 3.4]" % z_after) and t9_ok
+	t9_ok = _assert_true(absf(z_after - z_before) > 0.01, "Expected P1 Z position to change during strafe (before=%.3f, after=%.3f)" % [z_before, z_after]) and t9_ok
+
+	var cam_has_toggle := cam.has_method("toggle_camera_mode")
+	t9_ok = _assert_true(cam_has_toggle, "FightCamera missing toggle_camera_mode()") and t9_ok
+	if cam_has_toggle:
+		var mode_a: Variant = cam.get("cam_mode")
+		var label_b: Variant = cam.call("toggle_camera_mode")
+		var mode_b: Variant = cam.get("cam_mode")
+		t9_ok = _assert_true(mode_a != mode_b and str(label_b).length() > 0, "FightCamera.toggle_camera_mode() did not change cam_mode (%s -> %s)" % [str(mode_a), str(mode_b)]) and t9_ok
+		cam.call("toggle_camera_mode")
+	_record("Test 9 — 3D Z-Axis Movement & Camera Toggle", t9_ok, "P1 z: %.2f -> %.2f, camera mode toggled ok" % [z_before, z_after])
+
+	# --- Test 10: PS1 Retro Shader Overlay ---
+	var ps1 := main.get_node_or_null("PS1Overlay")
+	var t10_ok := true
+	t10_ok = _assert_true(is_instance_valid(ps1), "PS1Overlay node missing from Main") and t10_ok
+	if is_instance_valid(ps1):
+		var rect := _find_first_node_of_type(ps1, "ColorRect") as ColorRect
+		t10_ok = _assert_true(rect != null, "PS1Overlay missing ColorRect") and t10_ok
+		var mat := rect.material as ShaderMaterial if rect != null else null
+		t10_ok = _assert_true(mat != null and mat.shader != null, "PS1Overlay missing valid ShaderMaterial") and t10_ok
+		if mat != null and mat.shader != null:
+			t10_ok = _assert_true(mat.shader.resource_path == "res://shaders/ps1_retro.gdshader", "Expected ps1_retro.gdshader, got '%s'" % mat.shader.resource_path) and t10_ok
+		var has_toggle := ps1.has_method("toggle_ps1")
+		t10_ok = _assert_true(has_toggle, "PS1Overlay missing toggle_ps1()") and t10_ok
+		if has_toggle:
+			var before_enabled: Variant = mat.get_shader_parameter("enabled") if mat != null else true
+			var after_enabled: Variant = ps1.call("toggle_ps1")
+			t10_ok = _assert_true(bool(after_enabled) != bool(before_enabled), "PS1Overlay.toggle_ps1() did not flip shader enabled state") and t10_ok
+			ps1.call("toggle_ps1")
+	_record("Test 10 — PS1 Retro Shader Overlay", t10_ok, "PS1Overlay shader & toggle verified")
+
 	main.queue_free()
 	await _await_process_frames(1)
 	_finish()

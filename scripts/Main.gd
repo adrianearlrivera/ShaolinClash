@@ -14,6 +14,7 @@ const P1_SPAWN := Vector3(-2.6, 0.0, 0.0)
 const P2_SPAWN := Vector3(2.6, 0.0, 0.0)
 const ROUND_TIME_SECONDS := 99
 const ROUNDS_TO_WIN := 2
+const PS1_OVERLAY_SCRIPT_PATH := "res://scripts/fx/PS1Overlay.gd"
 
 @onready var player1: ShaolinFighter = $Player1
 @onready var player2: ShaolinFighter = $Player2
@@ -22,6 +23,9 @@ const ROUNDS_TO_WIN := 2
 @onready var fight_audio: FightAudio = $FightAudio
 @onready var hud: FightHUD = $FightHUD
 
+var ps1_overlay: Node = null
+var _p1_weapon: String = "fists"
+var _p2_weapon: String = "fists"
 var _state: MatchState = MatchState.TITLE
 var _vs_ai: bool = true
 var _round_number: int = 1
@@ -33,6 +37,7 @@ var _round_seq: int = 0
 
 
 func _ready() -> void:
+	_setup_ps1_overlay()
 	_configure_fighters(true)
 	_connect_signals()
 	fight_camera.set_targets(player1, player2)
@@ -40,8 +45,36 @@ func _ready() -> void:
 	hud.set_names(P1_NAME, P2_NAME)
 	hud.update_rounds(0, 0)
 	hud.update_timer(ROUND_TIME_SECONDS)
+	hud.set_weapon_display(1, _p1_weapon)
+	hud.set_weapon_display(2, _p2_weapon)
+	hud.set_camera_mode(_get_camera_mode_label())
+	hud.set_ps1_enabled(_is_ps1_enabled())
 	_reset_fighters_for_idle()
 	hud.show_title_screen()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F2:
+			_on_ps1_toggled()
+		elif event.keycode == KEY_V:
+			_on_camera_toggled()
+
+
+func _setup_ps1_overlay() -> void:
+	ps1_overlay = get_node_or_null("PS1Overlay")
+	if ps1_overlay != null:
+		return
+	if not ResourceLoader.exists(PS1_OVERLAY_SCRIPT_PATH):
+		return
+	var script := load(PS1_OVERLAY_SCRIPT_PATH) as GDScript
+	if script == null:
+		return
+	var node := CanvasLayer.new()
+	node.name = "PS1Overlay"
+	node.set_script(script)
+	add_child(node)
+	ps1_overlay = node
 
 
 func _process(delta: float) -> void:
@@ -78,11 +111,27 @@ func _configure_fighters(vs_ai: bool) -> void:
 	player1.opponent = player2
 	player2.opponent = player1
 
+	player1.set("camera_ref", fight_camera)
+	player2.set("camera_ref", fight_camera)
+	player1.set("joy_device", 0)
+	player2.set("joy_device", 1)
+
+	if player1.has_method("set_weapon"):
+		player1.call("set_weapon", _p1_weapon)
+	if player2.has_method("set_weapon"):
+		player2.call("set_weapon", _p2_weapon)
+
 
 func _connect_signals() -> void:
 	hud.mode_selected.connect(_on_mode_selected)
 	hud.rematch_requested.connect(_on_rematch_requested)
 	hud.menu_requested.connect(_on_menu_requested)
+	hud.weapon_changed.connect(_on_weapon_changed)
+	hud.ps1_toggled.connect(_on_ps1_toggled)
+	hud.camera_toggled.connect(_on_camera_toggled)
+
+	if fight_camera.has_signal("camera_mode_changed"):
+		fight_camera.connect("camera_mode_changed", _on_camera_mode_changed)
 
 	for fighter in [player1, player2]:
 		fighter.health_changed.connect(_on_fighter_health_changed)
@@ -209,6 +258,73 @@ func _finish_round(winner_id: int, seq: int) -> void:
 
 func _on_mode_selected(vs_ai: bool) -> void:
 	_start_match(vs_ai)
+
+
+func _on_weapon_changed(player_id: int, weapon_id: String) -> void:
+	if player_id == 1:
+		_p1_weapon = weapon_id
+		if player1.has_method("set_weapon"):
+			player1.call("set_weapon", weapon_id)
+	else:
+		_p2_weapon = weapon_id
+		if player2.has_method("set_weapon"):
+			player2.call("set_weapon", weapon_id)
+	hud.set_weapon_display(player_id, weapon_id)
+
+
+func _on_ps1_toggled() -> void:
+	if ps1_overlay == null:
+		return
+	var enabled: bool = false
+	if ps1_overlay.has_method("toggle_ps1"):
+		var result: Variant = ps1_overlay.call("toggle_ps1")
+		if typeof(result) == TYPE_BOOL:
+			enabled = result
+		else:
+			enabled = _is_ps1_enabled()
+	hud.set_ps1_enabled(enabled)
+	if _state == MatchState.FIGHTING:
+		hud.show_banner("PS1 RETRO: %s" % ("ON" if enabled else "OFF"), "", 0.8)
+
+
+func _on_camera_toggled() -> void:
+	if fight_camera.has_method("toggle_camera_mode"):
+		fight_camera.call("toggle_camera_mode")
+	hud.set_camera_mode(_get_camera_mode_label())
+
+
+func _on_camera_mode_changed(new_mode: Variant) -> void:
+	var mode_str: String = _format_camera_mode(new_mode)
+	hud.set_camera_mode(mode_str)
+	if _state == MatchState.FIGHTING:
+		hud.show_banner("CAM: %s" % mode_str, "", 0.8)
+
+
+func _get_camera_mode_label() -> String:
+	var mode_val: Variant = fight_camera.get("camera_mode")
+	if mode_val != null:
+		return _format_camera_mode(mode_val)
+	return "3RD-PERSON"
+
+
+func _format_camera_mode(mode_val: Variant) -> String:
+	if typeof(mode_val) == TYPE_STRING:
+		return str(mode_val).replace("_", "-").to_upper()
+	if typeof(mode_val) == TYPE_INT:
+		return "3RD-PERSON" if int(mode_val) == 0 else "SIDE-VIEW"
+	return "3RD-PERSON"
+
+
+func _is_ps1_enabled() -> bool:
+	if ps1_overlay == null:
+		return false
+	var val: Variant = ps1_overlay.get("ps1_enabled")
+	if typeof(val) == TYPE_BOOL:
+		return val
+	var enabled_val: Variant = ps1_overlay.get("enabled")
+	if typeof(enabled_val) == TYPE_BOOL:
+		return enabled_val
+	return false
 
 
 func _on_rematch_requested() -> void:

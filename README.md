@@ -11,16 +11,44 @@ A 3D Shaolin Monk 1v1 fighting game built with **Godot 4.3+ / 4.6**. Step onto a
 
 ## Controls & Moveset
 
+### Keyboard
+
 | Action | Player 1 — Master Liang | Player 2 — Master Shen | Notes |
 | --- | --- | --- | --- |
-| Move Left / Right | `A` / `D` | `Left Arrow` / `Right Arrow` | Ground footsies & air steering |
-| Jump | `W` | `Up Arrow` | Evade ground strikes & Chi waves |
-| Block | `S` | `Down Arrow` | Guard stance with 75% damage reduction & Chi gain |
-| Dash | Double-tap `A`/`D` | Double-tap `Left`/`Right` | Quick burst movement for spacing & punishes |
-| Light Strike (3-Hit Combo) | `F` | `J` | Lead Jab → Follow-up → Launching Finisher |
-| Aerial Flying Kick | `W` + `F` (mid-air) | `Up Arrow` + `J` (mid-air) | Airborne jumping strike |
-| Heavy Chi Palm | `G` | `K` | High-damage knockback strike (+18 Chi) |
+| 3D Move (X / Z) | `W` / `A` / `S` / `D` | `Arrows` | Full 3D movement & sidestepping |
+| Jump | `Space` (or `W` in side-view) | `Up Arrow` | Evade ground strikes & Chi waves |
+| Dodge / Dash | `Shift` (or double-tap) | Double-tap `Left`/`Right` | Quick burst movement for spacing & punishes |
+| Block | `S` / Guard | `Down Arrow` | Guard stance with 75% damage reduction & Chi gain |
+| Light Strike (3-Hit Combo) | `F` | `J` | Lead Strike → Follow-up → Finisher |
+| Aerial Flying Kick | Mid-air + `F` | Mid-air + `J` | Airborne jumping strike |
+| Heavy Strike | `G` | `K` | High-damage knockback strike (+18 Chi) |
 | Dragon Chi Special (40+ Chi) | `H` | `L` | Launches a glowing energy projectile |
+| Toggle Camera | `V` | `V` | Switches between 3rd-Person Follow & Side-View |
+| Toggle PS1 Retro Shader | `F2` | `F2` | Toggles retro PS1 CRT/dither shader overlay |
+
+### PS5 DualSense Controller
+
+| Action | DualSense Button |
+| --- | --- |
+| 3D Move | `L-Stick` |
+| Light Strike | `□` (Square) |
+| Heavy Strike | `△` (Triangle) |
+| Jump | `×` (Cross) |
+| Dodge / Dash | `○` (Circle) |
+| Block | `L1` / `L2` |
+| Chi Wave Special | `R1` / `R2` |
+| Toggle 3rd-Person / Side-View Cam | `R3` |
+
+## Shaolin Weapon Loadouts
+
+Select each fighter's weapon directly on the **Title Screen** (both P1 and P2 can equip any weapon):
+
+| Weapon | ID | Profile |
+| --- | --- | --- |
+| **Iron Fist** | `fists` | `SPD +++ · RCH + · PWR ++` — Fast close-quarters Shaolin palm & fist combos |
+| **Bo Staff** | `staff` | `SPD ++ · RCH +++ · PWR ++` — Long-reach sweeping waxwood staff |
+| **Twin Dao** | `saber` | `SPD +++ · RCH ++ · PWR ++` — Rapid dual broadsword slashes |
+| **Guan Dao** | `guandao` | `SPD + · RCH +++ · PWR +++` — Heavy crescent polearm with massive reach & power |
 
 ## Features
 
@@ -28,7 +56,9 @@ A 3D Shaolin Monk 1v1 fighting game built with **Godot 4.3+ / 4.6**. Step onto a
 - **Best-of-3 Round Loop**: Temple gong round intros (`ROUND 1`, `FIGHT!`), 99-second countdown timer, `K.O.!` and `TIME OVER!` resolution, rematch, and main menu flow.
 - **Arcade Fighting HUD**: Saffron/gold and crimson/gold health bars with trailing damage indicators, glowing blue-to-gold Chi gauges, round win pips, dramatic center banners, and floating combo callouts.
 - **Two Game Modes**: Battle a reactive AI opponent in **1P VS AI** or challenge a friend in **2P LOCAL** on the same keyboard.
-- **Cinematic Combat Feel**: Dynamic dual-target fighting camera with zoom/pan framing, impact screen shake, hitstop freeze frames, and procedural martial arts audio.
+- **Cinematic Combat Feel**: Dual-mode **3rd-Person Follow Cam / Side-View** camera (`V` / `R3`) with zoom/pan framing, impact screen shake, hitstop freeze frames, and procedural martial arts audio.
+- **PS1 Retro Shader (`F2`)**: Toggleable retro PS1 post-process overlay (`res://shaders/ps1_retro.gdshader`) via `PS1Overlay.gd`.
+- **4 Shaolin Weapon Loadouts**: Equip `Iron Fist`, `Bo Staff`, `Twin Dao`, or `Guan Dao` for either fighter from the Title Screen.
 
 ## Architecture
 
@@ -86,6 +116,9 @@ The suite (`tests/run_tests.gd`) validates:
 5. Dragon Chi Special spending 40 Chi and spawning a `ChiProjectile`
 6. K.O. state, `ko_occurred` signal, and `reset_for_round()` recovery
 7. `FighterAI` stability over 15 physics frames within `[-7.5, 7.5]` arena bounds and `z == 0.0`
+8. Weapon loadout switching (`staff`, `saber`, `guandao`, `fists`) on `Player1`
+9. 3D Z-axis strafe movement within `[-2.8, 3.4]` & `FightCamera.toggle_camera_mode()`
+10. `PS1Overlay` existence, `res://shaders/ps1_retro.gdshader` `ShaderMaterial`, and `toggle_ps1()`
 
 CI runs automatically on every `push` and `pull_request` to `main` via [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 

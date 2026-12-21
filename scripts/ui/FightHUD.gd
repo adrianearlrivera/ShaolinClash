@@ -4,6 +4,16 @@ extends CanvasLayer
 signal mode_selected(vs_ai: bool)
 signal rematch_requested()
 signal menu_requested()
+signal weapon_changed(player_id: int, weapon_id: String)
+signal ps1_toggled()
+signal camera_toggled()
+
+const WEAPON_OPTIONS: Array[Dictionary] = [
+	{"id": "fists", "label": "Iron Fist", "tag": "SPD +++ · RCH + · PWR ++"},
+	{"id": "staff", "label": "Bo Staff", "tag": "SPD ++ · RCH +++ · PWR ++"},
+	{"id": "saber", "label": "Twin Dao", "tag": "SPD +++ · RCH ++ · PWR ++"},
+	{"id": "guandao", "label": "Guan Dao", "tag": "SPD + · RCH +++ · PWR +++"},
+]
 
 # --- Palette ---
 const COLOR_LACQUER := Color(0.06, 0.04, 0.03, 0.88)
@@ -71,6 +81,18 @@ var _title_overlay: Control
 var _match_end_overlay: Control
 var _winner_label: Label
 var _winner_sub_label: Label
+
+# --- Loadout / Camera / PS1 HUD state ---
+var _p1_weapon_id: String = "fists"
+var _p2_weapon_id: String = "fists"
+var _p1_weapon_buttons: Dictionary = {}
+var _p2_weapon_buttons: Dictionary = {}
+var _p1_weapon_tag_label: Label
+var _p2_weapon_tag_label: Label
+var _camera_mode_text: String = "3RD-PERSON"
+var _ps1_enabled: bool = false
+var _status_pill_label: Label
+var _status_weapons_label: Label
 
 
 func _ready() -> void:
@@ -264,6 +286,28 @@ func show_match_end(winner_name: String) -> void:
 	tw.tween_property(_match_end_overlay, "modulate:a", 1.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
+func set_weapon_display(player_id: int, weapon_id: String) -> void:
+	var resolved_id: String = weapon_id
+	if _find_weapon_meta(resolved_id).is_empty():
+		resolved_id = "fists"
+	if player_id == 1:
+		_p1_weapon_id = resolved_id
+	else:
+		_p2_weapon_id = resolved_id
+	_refresh_weapon_buttons(player_id)
+	_refresh_status_pill()
+
+
+func set_camera_mode(mode_label: String) -> void:
+	_camera_mode_text = mode_label.to_upper()
+	_refresh_status_pill()
+
+
+func set_ps1_enabled(enabled: bool) -> void:
+	_ps1_enabled = enabled
+	_refresh_status_pill()
+
+
 # --- Internal UI construction ---
 
 func _build_ui() -> void:
@@ -341,6 +385,9 @@ func _build_combat_hud() -> void:
 	# --- Right Fighter (P2) ---
 	var p2_box := _create_fighter_block(2)
 	top_row.add_child(p2_box)
+
+	# --- Bottom-center unobtrusive status pill ---
+	_build_bottom_status_pill()
 
 
 func _create_fighter_block(player_id: int) -> VBoxContainer:
@@ -600,29 +647,29 @@ func _build_title_overlay() -> void:
 
 	var card := PanelContainer.new()
 	var card_style := _make_panel_style(COLOR_LACQUER, COLOR_GOLD, 3, 14)
-	card_style.content_margin_left = 48
-	card_style.content_margin_right = 48
-	card_style.content_margin_top = 34
-	card_style.content_margin_bottom = 32
+	card_style.content_margin_left = 36
+	card_style.content_margin_right = 36
+	card_style.content_margin_top = 20
+	card_style.content_margin_bottom = 20
 	card.add_theme_stylebox_override("panel", card_style)
 	center.add_child(card)
 
 	var vbox := VBoxContainer.new()
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_theme_constant_override("separation", 18)
+	vbox.add_theme_constant_override("separation", 12)
 	card.add_child(vbox)
 
 	var crest := Label.new()
 	crest.text = "少 林 爭 鋒"
 	crest.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	crest.add_theme_font_size_override("font_size", 22)
+	crest.add_theme_font_size_override("font_size", 18)
 	crest.add_theme_color_override("font_color", COLOR_GOLD)
 	vbox.add_child(crest)
 
 	var title := Label.new()
 	title.text = "SHAOLIN CLASH"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 58)
+	title.add_theme_font_size_override("font_size", 48)
 	title.add_theme_color_override("font_color", COLOR_GOLD_BRIGHT)
 	title.add_theme_color_override("font_shadow_color", Color(0.32, 0.03, 0.0, 0.95))
 	title.add_theme_constant_override("shadow_offset_x", 3)
@@ -632,7 +679,7 @@ func _build_title_overlay() -> void:
 	var subtitle := Label.new()
 	subtitle.text = "MASTER LIANG  VS  MASTER SHEN  •  BEST OF 3 ROUNDS"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 14)
+	subtitle.add_theme_font_size_override("font_size", 13)
 	subtitle.add_theme_color_override("font_color", COLOR_MUTED)
 	vbox.add_child(subtitle)
 
@@ -642,44 +689,94 @@ func _build_title_overlay() -> void:
 	vbox.add_child(btn_row)
 
 	var vs_ai_btn := _create_styled_button("1P VS AI", COLOR_SAFFRON)
+	vs_ai_btn.custom_minimum_size = Vector2(200, 46)
 	vs_ai_btn.pressed.connect(func() -> void: mode_selected.emit(true))
 	btn_row.add_child(vs_ai_btn)
 
 	var vs_p2_btn := _create_styled_button("2P LOCAL", COLOR_CRIMSON)
+	vs_p2_btn.custom_minimum_size = Vector2(200, 46)
 	vs_p2_btn.pressed.connect(func() -> void: mode_selected.emit(false))
 	btn_row.add_child(vs_p2_btn)
 
-	# Controls Card
+	# --- Weapon Loadout Selector ---
+	var loadout_panel := PanelContainer.new()
+	var loadout_style := _make_panel_style(COLOR_LACQUER_SOFT, COLOR_GOLD_DIM, 2, 10)
+	loadout_style.content_margin_left = 20
+	loadout_style.content_margin_right = 20
+	loadout_style.content_margin_top = 10
+	loadout_style.content_margin_bottom = 10
+	loadout_panel.add_theme_stylebox_override("panel", loadout_style)
+	vbox.add_child(loadout_panel)
+
+	var loadout_vbox := VBoxContainer.new()
+	loadout_vbox.add_theme_constant_override("separation", 8)
+	loadout_panel.add_child(loadout_vbox)
+
+	var loadout_title := Label.new()
+	loadout_title.text = "WEAPON LOADOUT"
+	loadout_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	loadout_title.add_theme_font_size_override("font_size", 12)
+	loadout_title.add_theme_color_override("font_color", COLOR_GOLD)
+	loadout_vbox.add_child(loadout_title)
+
+	var loadout_hbox := HBoxContainer.new()
+	loadout_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	loadout_hbox.add_theme_constant_override("separation", 24)
+	loadout_vbox.add_child(loadout_hbox)
+
+	loadout_hbox.add_child(_create_weapon_selector_column(1, "P1 — MASTER LIANG", COLOR_P1_HP))
+	loadout_hbox.add_child(VSeparator.new())
+	loadout_hbox.add_child(_create_weapon_selector_column(2, "P2 — MASTER SHEN", COLOR_P2_HP))
+
+	# Controls Card (Keyboard + PS5 DualSense)
 	var controls_panel := PanelContainer.new()
 	var controls_style := _make_panel_style(COLOR_LACQUER_SOFT, COLOR_GOLD_DIM, 2, 10)
-	controls_style.content_margin_left = 24
-	controls_style.content_margin_right = 24
-	controls_style.content_margin_top = 14
-	controls_style.content_margin_bottom = 14
+	controls_style.content_margin_left = 20
+	controls_style.content_margin_right = 20
+	controls_style.content_margin_top = 10
+	controls_style.content_margin_bottom = 10
 	controls_panel.add_theme_stylebox_override("panel", controls_style)
 	vbox.add_child(controls_panel)
 
 	var controls_hbox := HBoxContainer.new()
 	controls_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	controls_hbox.add_theme_constant_override("separation", 42)
+	controls_hbox.add_theme_constant_override("separation", 28)
 	controls_panel.add_child(controls_hbox)
 
-	controls_hbox.add_child(_create_controls_column("P1 — MASTER LIANG", COLOR_P1_HP, [
-		"A / D : Move",
-		"W : Jump   |   S : Block",
-		"F : Light Palm   |   G : Heavy Kick",
-		"H : Dragon Chi Special (40+ Chi)",
+	controls_hbox.add_child(_create_controls_column("KEYBOARD (P1 / P2)", COLOR_P1_HP, [
+		"P1: WASD 3D Move · Space Jump · Shift Dodge",
+		"P1: F Light · G Heavy · H Chi Wave · S Block",
+		"P2: Arrows Move · J/K/L Attacks",
+		"V : Cam Toggle   |   F2 : PS1 Shader",
 	]))
 
 	var sep := VSeparator.new()
 	controls_hbox.add_child(sep)
 
-	controls_hbox.add_child(_create_controls_column("P2 — MASTER SHEN", COLOR_P2_HP, [
-		"Left / Right : Move",
-		"Up : Jump   |   Down : Block",
-		"J : Light Palm   |   K : Heavy Kick",
-		"L : Dragon Chi Special (40+ Chi)",
+	controls_hbox.add_child(_create_controls_column("PS5 DUALSENSE", COLOR_CHI_BLUE, [
+		"L-Stick : 3D Move   |   × : Jump",
+		"□ : Light   |   △ : Heavy   |   ○ : Dodge",
+		"L1 / L2 : Block   |   R1 / R2 : Chi Wave",
+		"R3 : Toggle 3rd-Person / Side-View Cam",
 	]))
+
+	# Quick toggle buttons on title screen
+	var toggle_row := HBoxContainer.new()
+	toggle_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	toggle_row.add_theme_constant_override("separation", 14)
+	vbox.add_child(toggle_row)
+
+	var cam_toggle_btn := _create_small_pill_button("CAM [V / R3]")
+	cam_toggle_btn.pressed.connect(func() -> void: camera_toggled.emit())
+	toggle_row.add_child(cam_toggle_btn)
+
+	var ps1_toggle_btn := _create_small_pill_button("PS1 RETRO [F2]")
+	ps1_toggle_btn.pressed.connect(func() -> void: ps1_toggled.emit())
+	toggle_row.add_child(ps1_toggle_btn)
+
+	_refresh_weapon_buttons(1)
+	_refresh_weapon_buttons(2)
+	_refresh_status_pill()
 
 
 func _create_controls_column(heading: String, accent: Color, lines: Array[String]) -> VBoxContainer:
@@ -695,11 +792,169 @@ func _create_controls_column(heading: String, accent: Color, lines: Array[String
 	for line in lines:
 		var lbl := Label.new()
 		lbl.text = line
-		lbl.add_theme_font_size_override("font_size", 13)
+		lbl.add_theme_font_size_override("font_size", 12)
 		lbl.add_theme_color_override("font_color", COLOR_IVORY)
 		col.add_child(lbl)
 
 	return col
+
+
+func _create_weapon_selector_column(player_id: int, heading: String, accent: Color) -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+
+	var head := Label.new()
+	head.text = heading
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_font_size_override("font_size", 13)
+	head.add_theme_color_override("font_color", accent)
+	col.add_child(head)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.add_theme_constant_override("separation", 6)
+	col.add_child(btn_row)
+
+	var target_dict: Dictionary = _p1_weapon_buttons if player_id == 1 else _p2_weapon_buttons
+	target_dict.clear()
+
+	for opt in WEAPON_OPTIONS:
+		var wid: String = str(opt["id"])
+		var btn := Button.new()
+		btn.text = str(opt["label"])
+		btn.custom_minimum_size = Vector2(88, 30)
+		btn.add_theme_font_size_override("font_size", 12)
+		btn.tooltip_text = str(opt["tag"])
+		btn.pressed.connect(func() -> void: _on_weapon_button_pressed(player_id, wid))
+		btn_row.add_child(btn)
+		target_dict[wid] = btn
+
+	var tag_lbl := Label.new()
+	tag_lbl.text = str(WEAPON_OPTIONS[0]["tag"])
+	tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag_lbl.add_theme_font_size_override("font_size", 11)
+	tag_lbl.add_theme_color_override("font_color", COLOR_MUTED)
+	col.add_child(tag_lbl)
+
+	if player_id == 1:
+		_p1_weapon_tag_label = tag_lbl
+	else:
+		_p2_weapon_tag_label = tag_lbl
+
+	return col
+
+
+func _on_weapon_button_pressed(player_id: int, weapon_id: String) -> void:
+	set_weapon_display(player_id, weapon_id)
+	weapon_changed.emit(player_id, weapon_id)
+
+
+func _refresh_weapon_buttons(player_id: int) -> void:
+	var active_id: String = _p1_weapon_id if player_id == 1 else _p2_weapon_id
+	var accent: Color = COLOR_SAFFRON if player_id == 1 else COLOR_CRIMSON
+	var dict: Dictionary = _p1_weapon_buttons if player_id == 1 else _p2_weapon_buttons
+
+	for wid_key in dict.keys():
+		var btn: Button = dict[wid_key]
+		if not is_instance_valid(btn):
+			continue
+		var selected: bool = (str(wid_key) == active_id)
+		if selected:
+			btn.add_theme_color_override("font_color", COLOR_GOLD_BRIGHT)
+			btn.add_theme_stylebox_override("normal", _make_panel_style(accent, COLOR_GOLD_BRIGHT, 2, 6))
+			btn.add_theme_stylebox_override("hover", _make_panel_style(accent.lightened(0.14), COLOR_GOLD_BRIGHT, 2, 6))
+			btn.add_theme_stylebox_override("pressed", _make_panel_style(accent.darkened(0.12), COLOR_GOLD, 2, 6))
+			btn.add_theme_stylebox_override("focus", _make_panel_style(accent, COLOR_GOLD_BRIGHT, 2, 6))
+		else:
+			btn.add_theme_color_override("font_color", COLOR_IVORY)
+			btn.add_theme_stylebox_override("normal", _make_panel_style(COLOR_LACQUER_SOFT, COLOR_GOLD_DIM, 1, 6))
+			btn.add_theme_stylebox_override("hover", _make_panel_style(COLOR_LACQUER_SOFT.lightened(0.18), COLOR_GOLD, 1, 6))
+			btn.add_theme_stylebox_override("pressed", _make_panel_style(accent.darkened(0.25), COLOR_GOLD, 1, 6))
+			btn.add_theme_stylebox_override("focus", _make_panel_style(COLOR_LACQUER_SOFT, COLOR_GOLD, 1, 6))
+
+	var meta := _find_weapon_meta(active_id)
+	var tag_lbl: Label = _p1_weapon_tag_label if player_id == 1 else _p2_weapon_tag_label
+	if tag_lbl and not meta.is_empty():
+		tag_lbl.text = "%s  (%s)" % [str(meta["label"]).to_upper(), str(meta["tag"])]
+
+
+func _build_bottom_status_pill() -> void:
+	var bottom_margin := MarginContainer.new()
+	bottom_margin.name = "BottomStatusPill"
+	bottom_margin.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom_margin.add_theme_constant_override("margin_bottom", 10)
+	bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_combat_hud.add_child(bottom_margin)
+
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom_margin.add_child(center)
+
+	var pill := PanelContainer.new()
+	var pill_style := _make_panel_style(Color(0.06, 0.04, 0.03, 0.68), COLOR_GOLD_DIM, 1, 10)
+	pill_style.content_margin_left = 14
+	pill_style.content_margin_right = 14
+	pill_style.content_margin_top = 4
+	pill_style.content_margin_bottom = 4
+	pill.add_theme_stylebox_override("panel", pill_style)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(pill)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(row)
+
+	_status_pill_label = Label.new()
+	_status_pill_label.add_theme_font_size_override("font_size", 11)
+	_status_pill_label.add_theme_color_override("font_color", COLOR_GOLD_BRIGHT)
+	row.add_child(_status_pill_label)
+
+	var vsep := VSeparator.new()
+	row.add_child(vsep)
+
+	_status_weapons_label = Label.new()
+	_status_weapons_label.add_theme_font_size_override("font_size", 11)
+	_status_weapons_label.add_theme_color_override("font_color", COLOR_MUTED)
+	row.add_child(_status_weapons_label)
+
+	_refresh_status_pill()
+
+
+func _refresh_status_pill() -> void:
+	if _status_pill_label:
+		var ps1_tag: String = "ON" if _ps1_enabled else "OFF"
+		_status_pill_label.text = "CAM: %s [V/R3]  ·  PS1: %s [F2]" % [_camera_mode_text, ps1_tag]
+	if _status_weapons_label:
+		var p1_label: String = _get_weapon_label(_p1_weapon_id)
+		var p2_label: String = _get_weapon_label(_p2_weapon_id)
+		_status_weapons_label.text = "P1: %s  ·  P2: %s" % [p1_label, p2_label]
+
+
+func _find_weapon_meta(weapon_id: String) -> Dictionary:
+	for opt in WEAPON_OPTIONS:
+		if str(opt["id"]) == weapon_id:
+			return opt
+	return {}
+
+
+func _get_weapon_label(weapon_id: String) -> String:
+	var meta := _find_weapon_meta(weapon_id)
+	return str(meta["label"]) if not meta.is_empty() else "Iron Fist"
+
+
+func _create_small_pill_button(text: String) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	btn.custom_minimum_size = Vector2(140, 28)
+	btn.add_theme_font_size_override("font_size", 11)
+	btn.add_theme_color_override("font_color", COLOR_GOLD_BRIGHT)
+	btn.add_theme_stylebox_override("normal", _make_panel_style(COLOR_LACQUER_SOFT, COLOR_GOLD_DIM, 1, 6))
+	btn.add_theme_stylebox_override("hover", _make_panel_style(COLOR_LACQUER_SOFT.lightened(0.18), COLOR_GOLD_BRIGHT, 1, 6))
+	btn.add_theme_stylebox_override("pressed", _make_panel_style(COLOR_SAFFRON.darkened(0.2), COLOR_GOLD, 1, 6))
+	btn.add_theme_stylebox_override("focus", _make_panel_style(COLOR_LACQUER_SOFT, COLOR_GOLD_BRIGHT, 1, 6))
+	return btn
 
 
 func _build_match_end_overlay() -> void:

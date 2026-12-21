@@ -1,11 +1,33 @@
 class_name FightCamera
 extends Camera3D
 
+enum CamMode { THIRD_PERSON, SIDE_VIEW }
+
+signal camera_mode_changed(label: String)
+
+@export var cam_mode: CamMode = CamMode.THIRD_PERSON
+
+@export_group("Side View")
 @export var min_x: float = -3.2
 @export var max_x: float = 3.2
 @export var min_z: float = 7.8
 @export var max_z: float = 12.5
+
+@export_group("Third Person")
+@export var tp_distance: float = 4.4
+@export var tp_height: float = 2.35
+@export var tp_shoulder_offset: float = 0.65
+@export var tp_look_bias: float = 0.65
+@export var tp_look_height: float = 1.35
+@export var tp_min_x: float = -9.5
+@export var tp_max_x: float = 9.5
+@export var tp_min_z: float = -3.8
+@export var tp_max_z: float = 8.5
+@export var tp_min_y: float = 1.2
+
+@export_group("Feel")
 @export var follow_speed: float = 7.5
+@export var look_speed: float = 10.0
 @export var shake_decay: float = 3.6
 @export var max_shake_offset: float = 0.42
 
@@ -14,17 +36,21 @@ var _p2: Node3D = null
 
 var _shake: float = 0.0
 var _shake_time: float = 0.0
-var _base_pos: Vector3 = Vector3(0.0, 2.05, 8.8)
+var _base_pos: Vector3 = Vector3(0.0, 2.35, 6.0)
+var _look_pos: Vector3 = Vector3(0.0, 1.35, 0.0)
+var _last_fwd: Vector3 = Vector3(1.0, 0.0, 0.0)
 
 var _hitstop_active: bool = false
 var _hitstop_end_ms: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _prev_toggle_pressed: bool = false
 
 
 func _ready() -> void:
 	_rng.randomize()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_base_pos = global_position
+	_prev_toggle_pressed = _is_toggle_pressed()
 
 
 func _exit_tree() -> void:
@@ -36,14 +62,28 @@ func _exit_tree() -> void:
 func set_targets(p1: Node3D, p2: Node3D) -> void:
 	_p1 = p1
 	_p2 = p2
-	if _has_valid_targets():
-		var mid_x: float = clampf((_p1.global_position.x + _p2.global_position.x) * 0.5, min_x, max_x)
-		var mid_y: float = (_p1.global_position.y + _p2.global_position.y) * 0.5
-		var dist: float = absf(_p1.global_position.x - _p2.global_position.x)
-		var target_z: float = clampf(7.2 + dist * 0.45, min_z, max_z)
-		_base_pos = Vector3(mid_x, 2.0 + mid_y * 0.35, target_z)
-		global_position = _base_pos
-		look_at(Vector3(mid_x, 1.35 + mid_y * 0.35, 0.0), Vector3.UP)
+	var pose: Dictionary = _compute_target_pose()
+	_base_pos = pose["pos"]
+	_look_pos = pose["look"]
+	global_position = _base_pos
+	look_at(_look_pos, Vector3.UP)
+
+
+func set_camera_mode(mode: CamMode) -> void:
+	if cam_mode == mode:
+		return
+	cam_mode = mode
+	camera_mode_changed.emit(_get_mode_label(cam_mode))
+
+
+func toggle_camera_mode() -> String:
+	if cam_mode == CamMode.THIRD_PERSON:
+		cam_mode = CamMode.SIDE_VIEW
+	else:
+		cam_mode = CamMode.THIRD_PERSON
+	var label: String = _get_mode_label(cam_mode)
+	camera_mode_changed.emit(label)
+	return label
 
 
 func add_shake(amount: float) -> void:
@@ -70,31 +110,26 @@ func _process(delta: float) -> void:
 		_hitstop_active = false
 		Engine.time_scale = 1.0
 
+	# Edge-detected toggle on V key or PS5 R3 (JOY_BUTTON_RIGHT_STICK)
+	var toggle_pressed: bool = _is_toggle_pressed()
+	if toggle_pressed and not _prev_toggle_pressed:
+		toggle_camera_mode()
+	_prev_toggle_pressed = toggle_pressed
+
 	var unscaled_delta: float = delta
 	if Engine.time_scale > 0.001 and Engine.time_scale < 0.999:
 		unscaled_delta = clampf(delta / Engine.time_scale, 0.0, 0.05)
 	else:
 		unscaled_delta = clampf(delta, 0.0, 0.05)
 
-	var mid_x: float = 0.0
-	var mid_y: float = 0.0
-	var dist: float = 3.5
+	var pose: Dictionary = _compute_target_pose()
+	var target_pos: Vector3 = pose["pos"]
+	var target_look: Vector3 = pose["look"]
 
-	if _has_valid_targets():
-		mid_x = clampf((_p1.global_position.x + _p2.global_position.x) * 0.5, min_x, max_x)
-		mid_y = (_p1.global_position.y + _p2.global_position.y) * 0.5
-		dist = absf(_p1.global_position.x - _p2.global_position.x)
-	elif _p1 != null and is_instance_valid(_p1):
-		mid_x = clampf(_p1.global_position.x, min_x, max_x)
-		mid_y = _p1.global_position.y
-	elif _p2 != null and is_instance_valid(_p2):
-		mid_x = clampf(_p2.global_position.x, min_x, max_x)
-		mid_y = _p2.global_position.y
-
-	var target_z: float = clampf(7.2 + dist * 0.45, min_z, max_z)
-	var target_pos := Vector3(mid_x, 2.0 + mid_y * 0.35, target_z)
-	var blend: float = 1.0 - exp(-follow_speed * unscaled_delta)
-	_base_pos = _base_pos.lerp(target_pos, blend)
+	var pos_blend: float = 1.0 - exp(-follow_speed * unscaled_delta)
+	var look_blend: float = 1.0 - exp(-look_speed * unscaled_delta)
+	_base_pos = _base_pos.lerp(target_pos, pos_blend)
+	_look_pos = _look_pos.lerp(target_look, look_blend)
 
 	# Decaying dramatic camera shake
 	var shake_offset := Vector3.ZERO
@@ -110,8 +145,106 @@ func _process(delta: float) -> void:
 
 	global_position = _base_pos + shake_offset
 
-	var look_target := Vector3(mid_x, 1.35 + mid_y * 0.35, 0.0) + shake_offset * 0.35
-	look_at(look_target, Vector3.UP)
+	var final_look: Vector3 = _look_pos + shake_offset * 0.35
+	if global_position.distance_squared_to(final_look) > 0.0004:
+		look_at(final_look, Vector3.UP)
+
+
+func _compute_target_pose() -> Dictionary:
+	if cam_mode == CamMode.SIDE_VIEW:
+		return _compute_side_view_pose()
+	return _compute_third_person_pose()
+
+
+func _compute_third_person_pose() -> Dictionary:
+	var p1_valid: bool = _p1 != null and is_instance_valid(_p1)
+	var p2_valid: bool = _p2 != null and is_instance_valid(_p2)
+
+	if p1_valid and p2_valid:
+		var p1_pos: Vector3 = _p1.global_position
+		var p2_pos: Vector3 = _p2.global_position
+		var to_p2 := Vector3(p2_pos.x - p1_pos.x, 0.0, p2_pos.z - p1_pos.z)
+		var dist_xz: float = to_p2.length()
+		var fwd: Vector3 = _last_fwd
+		if dist_xz > 0.05:
+			fwd = to_p2 / dist_xz
+			_last_fwd = fwd
+		var right: Vector3 = fwd.cross(Vector3.UP).normalized()
+		var mid_y: float = (p1_pos.y + p2_pos.y) * 0.5
+
+		var desired_pos := p1_pos - fwd * tp_distance + right * tp_shoulder_offset
+		desired_pos.x = clampf(desired_pos.x, tp_min_x, tp_max_x)
+		desired_pos.z = clampf(desired_pos.z, tp_min_z, tp_max_z)
+		desired_pos.y = maxf(tp_min_y, tp_height + mid_y * 0.25)
+
+		var look_xz: Vector3 = p1_pos.lerp(p2_pos, tp_look_bias)
+		var desired_look := Vector3(look_xz.x, tp_look_height + mid_y * 0.35, look_xz.z)
+		return {"pos": desired_pos, "look": desired_look}
+
+	if p1_valid:
+		var p1_only: Vector3 = _p1.global_position
+		var right_only: Vector3 = _last_fwd.cross(Vector3.UP).normalized()
+		var pos_only := p1_only - _last_fwd * tp_distance + right_only * tp_shoulder_offset
+		pos_only.x = clampf(pos_only.x, tp_min_x, tp_max_x)
+		pos_only.z = clampf(pos_only.z, tp_min_z, tp_max_z)
+		pos_only.y = maxf(tp_min_y, tp_height + p1_only.y * 0.25)
+		var look_only := p1_only + _last_fwd * 2.5 + Vector3(0.0, tp_look_height, 0.0)
+		return {"pos": pos_only, "look": look_only}
+
+	if p2_valid:
+		var p2_only: Vector3 = _p2.global_position
+		var pos_p2 := Vector3(
+			clampf(p2_only.x - tp_distance * 0.6, tp_min_x, tp_max_x),
+			maxf(tp_min_y, tp_height + p2_only.y * 0.25),
+			clampf(p2_only.z + tp_distance, tp_min_z, tp_max_z)
+		)
+		var look_p2 := Vector3(p2_only.x, tp_look_height + p2_only.y * 0.35, p2_only.z)
+		return {"pos": pos_p2, "look": look_p2}
+
+	return {"pos": Vector3(-3.8, tp_height, 2.2), "look": Vector3(0.0, tp_look_height, 0.0)}
+
+
+func _compute_side_view_pose() -> Dictionary:
+	var mid_x: float = 0.0
+	var mid_y: float = 0.0
+	var mid_z: float = 0.0
+	var dist: float = 3.5
+
+	if _has_valid_targets():
+		var p1_pos: Vector3 = _p1.global_position
+		var p2_pos: Vector3 = _p2.global_position
+		mid_x = clampf((p1_pos.x + p2_pos.x) * 0.5, min_x, max_x)
+		mid_y = (p1_pos.y + p2_pos.y) * 0.5
+		mid_z = (p1_pos.z + p2_pos.z) * 0.5
+		dist = Vector2(p1_pos.x - p2_pos.x, p1_pos.z - p2_pos.z).length()
+	elif _p1 != null and is_instance_valid(_p1):
+		mid_x = clampf(_p1.global_position.x, min_x, max_x)
+		mid_y = _p1.global_position.y
+		mid_z = _p1.global_position.z
+	elif _p2 != null and is_instance_valid(_p2):
+		mid_x = clampf(_p2.global_position.x, min_x, max_x)
+		mid_y = _p2.global_position.y
+		mid_z = _p2.global_position.z
+
+	var target_z: float = clampf(7.2 + dist * 0.45 + mid_z * 0.5, min_z, max_z)
+	var pos := Vector3(mid_x, 2.0 + mid_y * 0.35, target_z)
+	var look := Vector3(mid_x, 1.35 + mid_y * 0.35, mid_z)
+	return {"pos": pos, "look": look}
+
+
+func _is_toggle_pressed() -> bool:
+	if Input.is_physical_key_pressed(KEY_V) or Input.is_key_pressed(KEY_V):
+		return true
+	for joy_id in Input.get_connected_joypads():
+		if Input.is_joy_button_pressed(joy_id, JOY_BUTTON_RIGHT_STICK):
+			return true
+	return false
+
+
+func _get_mode_label(mode: CamMode) -> String:
+	if mode == CamMode.THIRD_PERSON:
+		return "3RD-PERSON FOLLOW"
+	return "ARCADE SIDE VIEW"
 
 
 func _has_valid_targets() -> bool:
