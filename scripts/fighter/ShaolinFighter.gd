@@ -30,6 +30,7 @@ signal ko_occurred(loser_id: int)
 
 # --- Constants ---
 const CHI_PROJECTILE_SCRIPT := preload("res://scripts/fighter/ChiProjectile.gd")
+const COMBAT_VFX := preload("res://scripts/fx/CombatVFX.gd")
 
 const GRAVITY: float = 28.0
 const MOVE_SPEED: float = 5.4
@@ -79,6 +80,8 @@ var _state_time: float = 0.0
 var _anim_time: float = 0.0
 var _hitstun_duration: float = 0.0
 var _attack_has_hit: bool = false
+var _swing_vfx_spawned: bool = false
+var _chi_aura_active: bool = false
 var _projectile_spawned: bool = false
 var _queued_light: bool = false
 var _queued_heavy: bool = false
@@ -135,12 +138,10 @@ var _left_arm: Node3D = null
 var _left_elbow: Node3D = null
 var _left_hand_socket: Node3D = null
 var _left_weapon_node: Node3D = null
-var _left_chi_aura: MeshInstance3D = null
 var _right_arm: Node3D = null
 var _right_elbow: Node3D = null
 var _right_hand_socket: Node3D = null
 var _right_weapon_node: Node3D = null
-var _right_chi_aura: MeshInstance3D = null
 var _left_leg: Node3D = null
 var _left_knee: Node3D = null
 var _right_leg: Node3D = null
@@ -148,12 +149,6 @@ var _right_knee: Node3D = null
 var _sash_tail_a: Node3D = null
 var _sash_tail_b: Node3D = null
 var _sash_front_flap: Node3D = null
-var _block_shield: MeshInstance3D = null
-var _block_shield_mat: StandardMaterial3D = null
-var _chi_charge_aura: MeshInstance3D = null
-var _chi_charge_mat: StandardMaterial3D = null
-var _left_aura_mat: StandardMaterial3D = null
-var _right_aura_mat: StandardMaterial3D = null
 var _contact_shadow: MeshInstance3D = null
 var _contact_shadow_mat: StandardMaterial3D = null
 
@@ -258,6 +253,8 @@ func reset_for_round(spawn_pos: Vector3, face_dir: int) -> void:
 	_state_time = 0.0
 	_hitstun_duration = 0.0
 	_attack_has_hit = false
+	_swing_vfx_spawned = false
+	_chi_aura_active = false
 	_projectile_spawned = false
 	_queued_light = false
 	_queued_heavy = false
@@ -284,10 +281,7 @@ func reset_for_round(spawn_pos: Vector3, face_dir: int) -> void:
 	if _visual_root != null:
 		_visual_root.rotation = Vector3(0.0, atan2(-_facing_dir.z, _facing_dir.x), 0.0)
 		_visual_root.position = Vector3.ZERO
-	if _block_shield != null:
-		_block_shield.visible = false
-	if _chi_charge_aura != null:
-		_chi_charge_aura.visible = false
+	COMBAT_VFX.set_chi_aura(self, false, chi_color)
 	if _contact_shadow != null:
 		_contact_shadow.global_position = Vector3(global_position.x, 0.015, global_position.z)
 		_contact_shadow.scale = Vector3.ONE
@@ -340,7 +334,7 @@ func apply_hit(damage: float, knockback: Vector3, hitstun: float, is_heavy: bool
 		velocity.y = maxf(velocity.y, 0.0)
 		_state_time = 0.0
 		_hitstun_duration = maxf(0.08, hitstun * 0.42)
-		_spawn_hit_sparks(spawn_pos, chi_color.lightened(0.25), false)
+		COMBAT_VFX.spawn_block_sparks(get_parent(), spawn_pos, -_facing_dir, false)
 		var attacker_id: int = attacker.player_id if attacker != null else 0
 		if attacker != null:
 			attacker.combo_count = 0
@@ -362,7 +356,8 @@ func apply_hit(damage: float, knockback: Vector3, hitstun: float, is_heavy: bool
 	_buffered_action = ""
 	_buffer_timer = 0.0
 	_attack_has_hit = true
-	_spawn_hit_sparks(spawn_pos, Color(1.0, 0.85, 0.25) if is_heavy else Color(1.0, 0.96, 0.72), is_heavy)
+	var spark_color: Color = Color(1.0, 0.85, 0.25) if is_heavy else Color(1.0, 0.96, 0.72)
+	COMBAT_VFX.spawn_hit_spark(get_parent(), spawn_pos, is_heavy, float(facing), spark_color)
 
 	if health <= 0.0:
 		_state = State.KO
@@ -984,6 +979,7 @@ func _start_attack(new_state: State) -> void:
 	_state = new_state
 	_state_time = 0.0
 	_attack_has_hit = false
+	_swing_vfx_spawned = false
 	_queued_light = false
 	_queued_heavy = false
 	_projectile_spawned = false
@@ -1050,7 +1046,22 @@ func _process_melee_active(
 	is_heavy: bool,
 	chi_gain: float
 ) -> void:
-	if _attack_has_hit or _state_time < start_t or _state_time > end_t:
+	if _state_time < start_t or _state_time > end_t:
+		return
+
+	if not _swing_vfx_spawned:
+		_swing_vfx_spawned = true
+		var host: Node = get_parent()
+		if host != null:
+			var swing_origin: Vector3 = global_position + _facing_dir * (reach * 0.45) + Vector3(0.0, height_y, 0.0)
+			var swing_dir: Vector3 = _facing_dir
+			if _state == State.UPPERCUT:
+				swing_dir = (_facing_dir * 0.65 + Vector3.UP * 0.76).normalized()
+			elif _state == State.LOW_SWEEP:
+				swing_dir = (_facing_dir * 0.92 + Vector3.DOWN * 0.25).normalized()
+			COMBAT_VFX.spawn_swing_arc(host, swing_origin, swing_dir, is_heavy, chi_color.lightened(0.35))
+
+	if _attack_has_hit:
 		return
 	if opponent == null or not is_instance_valid(opponent) or opponent.is_ko():
 		return
@@ -1081,6 +1092,7 @@ func _spawn_chi_projectile() -> void:
 	host.add_child(proj)
 	proj.global_position = global_position + _facing_dir * 0.95 + Vector3(0.0, 1.18, 0.0)
 	proj.setup(self, opponent, facing, chi_color, 16.0, _facing_dir)
+	COMBAT_VFX.spawn_chi_burst(host, global_position, chi_color)
 	_spawn_hit_sparks(proj.global_position, chi_color.lightened(0.3), true)
 
 
@@ -1399,19 +1411,6 @@ func _build_visual_rig() -> void:
 		], 6, sash_mat, Vector3(-0.185, 0.175, -0.036))
 		knot_b.rotation_degrees = Vector3(0.0, -14.0, 40.0)
 
-	# Chi Aura Materials
-	_left_aura_mat = StandardMaterial3D.new()
-	_left_aura_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_left_aura_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_left_aura_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_left_aura_mat.albedo_color = Color(chi_color.r, chi_color.g, chi_color.b, 0.0)
-
-	_right_aura_mat = StandardMaterial3D.new()
-	_right_aura_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_right_aura_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_right_aura_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_right_aura_mat.albedo_color = Color(chi_color.r, chi_color.g, chi_color.b, 0.0)
-
 	# --- Left Arm ---
 	_left_arm = Node3D.new()
 	_left_arm.name = "LeftShoulder"
@@ -1463,7 +1462,6 @@ func _build_visual_rig() -> void:
 	_left_hand_socket.name = "LeftHandSocket"
 	_left_hand_socket.position = Vector3(0.008, -0.295, 0.0)
 	_left_elbow.add_child(_left_hand_socket)
-	_left_chi_aura = _add_prism_fx(_left_elbow, "LeftChiAura", 0.04, 0.04, 0.34, 0.34, 0.36, 6, _left_aura_mat, Vector3(0.008, -0.295, 0.0))
 
 	# --- Right Arm ---
 	_right_arm = Node3D.new()
@@ -1516,7 +1514,6 @@ func _build_visual_rig() -> void:
 	_right_hand_socket.name = "RightHandSocket"
 	_right_hand_socket.position = Vector3(0.008, -0.295, 0.0)
 	_right_elbow.add_child(_right_hand_socket)
-	_right_chi_aura = _add_prism_fx(_right_elbow, "RightChiAura", 0.04, 0.04, 0.34, 0.34, 0.36, 6, _right_aura_mat, Vector3(0.008, -0.295, 0.0))
 
 	# --- Left Leg ---
 	_left_leg = Node3D.new()
@@ -1601,24 +1598,6 @@ func _build_visual_rig() -> void:
 			{ "y": -0.382, "rx": 0.095, "rz": 0.062, "x_off": 0.032 },
 			{ "y": -0.355, "rx": 0.068, "rz": 0.056, "x_off": 0.005 },
 		], 8, shoe_mat, Vector3.ZERO)
-
-	# Angular low-poly Chi Block Shield (faceted 6-sided prism barrier)
-	_block_shield_mat = StandardMaterial3D.new()
-	_block_shield_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_block_shield_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_block_shield_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_block_shield_mat.albedo_color = Color(chi_color.r, chi_color.g, chi_color.b, 0.34)
-	_block_shield = _add_prism_fx(_visual_root, "BlockShield", 0.56, 1.02, 0.56, 1.02, 1.56, 6, _block_shield_mat, Vector3(0.32, 1.04, 0.0))
-	_block_shield.visible = false
-
-	# Angular Heavy / Special Chi Charge Aura
-	_chi_charge_mat = StandardMaterial3D.new()
-	_chi_charge_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_chi_charge_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_chi_charge_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_chi_charge_mat.albedo_color = Color(chi_color.r, chi_color.g, chi_color.b, 0.32)
-	_chi_charge_aura = _add_prism_fx(_torso, "ChiChargeAura", 0.34, 0.34, 1.08, 1.08, 1.15, 6, _chi_charge_mat, Vector3(0.18, 0.25, 0.0))
-	_chi_charge_aura.visible = false
 
 	# Grounded contact shadow disc (tracks fighter X/Z at y = 0.015)
 	_contact_shadow_mat = StandardMaterial3D.new()
@@ -1820,11 +1799,7 @@ func _process(delta: float) -> void:
 	var r_leg_rot := Vector3(0.0, 0.0, 0.36)
 	var r_knee_rot := Vector3(0.0, 0.0, -0.44)
 
-	var l_aura: float = 0.0
-	var r_aura: float = 0.0
-	var show_shield: bool = false
 	var show_charge: bool = false
-	var charge_scale: float = 1.0
 	var blend: float = 16.0
 	var snap_hips_rot: bool = false
 
@@ -1859,8 +1834,6 @@ func _process(delta: float) -> void:
 			l_knee_rot = Vector3(0.0, 0.0, -0.22 - 0.22 * salute)
 			r_leg_rot = Vector3(0.0, 0.0, 0.20 + 0.14 * salute)
 			r_knee_rot = Vector3(0.0, 0.0, -0.24 - 0.22 * salute)
-			l_aura = 0.35 * salute
-			r_aura = 0.35 * salute
 			blend = 14.0
 
 		State.VICTORY:
@@ -1879,9 +1852,6 @@ func _process(delta: float) -> void:
 			r_leg_rot = Vector3(-0.28 * p, 0.0, 0.44 * p)
 			r_knee_rot = Vector3(0.0, 0.0, -0.68 * p)
 			show_charge = true
-			charge_scale = 0.92 + pulse * 1.5
-			r_aura = 0.92
-			l_aura = 0.48
 			blend = 12.0
 
 		State.WALK:
@@ -1957,8 +1927,6 @@ func _process(delta: float) -> void:
 			l_knee_rot = Vector3(0.0, 0.0, -1.78)
 			r_leg_rot = Vector3(0.0, 0.0, 1.25)
 			r_knee_rot = Vector3(0.0, 0.0, -1.78)
-			l_aura = 0.42
-			r_aura = 0.42
 			snap_hips_rot = true
 			blend = 30.0
 
@@ -1989,9 +1957,6 @@ func _process(delta: float) -> void:
 			r_elb_rot = Vector3(0.0, 0.0, 0.82)
 			if _air_kick_heavy:
 				show_charge = true
-				charge_scale = 0.88
-			l_aura = 0.62 if _air_kick_heavy else 0.38
-			r_aura = 0.86 if _air_kick_heavy else 0.58
 			blend = 28.0
 
 		State.BLOCK:
@@ -2006,9 +1971,6 @@ func _process(delta: float) -> void:
 			l_knee_rot = Vector3(0.0, 0.0, -0.48)
 			r_leg_rot = Vector3(0.0, 0.0, 0.42)
 			r_knee_rot = Vector3(0.0, 0.0, -0.50)
-			show_shield = true
-			l_aura = 0.35
-			r_aura = 0.35
 
 		State.LIGHT_1: # Fast Lead Snap Jab
 			var p: float = clampf(_state_time / 0.27, 0.0, 1.0)
@@ -2019,7 +1981,6 @@ func _process(delta: float) -> void:
 			r_elb_rot = Vector3(0.0, 0.0, lerpf(1.18, 0.06, ext))
 			l_arm_rot = Vector3(-0.24, 0.0, 0.76 - 0.38 * ext)
 			l_elb_rot = Vector3(0.0, 0.0, 1.40)
-			r_aura = 0.80 * ext
 			blend = 30.0
 
 		State.LIGHT_2: # Cross Punch / Snap Backfist
@@ -2031,7 +1992,6 @@ func _process(delta: float) -> void:
 			l_elb_rot = Vector3(0.0, 0.0, lerpf(1.22, 0.05, ext))
 			r_arm_rot = Vector3(0.24, 0.0, 0.62 - 0.48 * ext)
 			r_elb_rot = Vector3(0.0, 0.0, 1.32)
-			l_aura = 0.90 * ext
 			blend = 30.0
 
 		State.LIGHT_3: # High Spinning Roundhouse Kick
@@ -2046,8 +2006,6 @@ func _process(delta: float) -> void:
 			l_knee_rot = Vector3(0.0, 0.0, -0.52 * ext)
 			l_arm_rot = Vector3(-0.38, 0.0, 0.64)
 			r_arm_rot = Vector3(0.38, 0.0, -0.46)
-			l_aura = 0.74 * ext
-			r_aura = 0.74 * ext
 			snap_hips_rot = true
 			blend = 26.0
 
@@ -2066,7 +2024,6 @@ func _process(delta: float) -> void:
 			l_elb_rot = Vector3(0.0, 0.0, 0.42)
 			r_arm_rot = Vector3(0.42, 0.0, 0.85)
 			r_elb_rot = Vector3(0.0, 0.0, 0.92)
-			r_aura = 0.85 * ext
 			snap_hips_rot = true
 			blend = 28.0
 
@@ -2085,8 +2042,6 @@ func _process(delta: float) -> void:
 				l_knee_rot = Vector3(0.0, 0.0, -0.92 * w)
 				r_leg_rot = Vector3(0.0, 0.0, 0.48 * w)
 				r_knee_rot = Vector3(0.0, 0.0, -0.88 * w)
-				charge_scale = 0.6 + w * 0.6
-				r_aura = 0.9 * w
 			else:
 				var t: float = clampf((p - 0.28) / 0.22, 0.0, 1.0)
 				var recover: float = 1.0 - clampf((p - 0.62) / 0.38, 0.0, 1.0)
@@ -2101,8 +2056,6 @@ func _process(delta: float) -> void:
 				r_knee_rot = Vector3(0.0, 0.0, -1.62 * drive)
 				l_leg_rot = Vector3(0.0, 0.0, -0.18)
 				l_knee_rot = Vector3(0.0, 0.0, -0.12)
-				charge_scale = 1.3 * recover + 0.15
-				r_aura = 1.0 * recover
 			blend = 28.0
 
 		State.HEAVY:
@@ -2120,8 +2073,6 @@ func _process(delta: float) -> void:
 						r_elb_rot = Vector3(0.0, 0.0, 0.55)
 						l_arm_rot = Vector3(-0.18, 0.0, lerpf(0.8, 2.65, w))
 						l_elb_rot = Vector3(0.0, 0.0, 0.72)
-						charge_scale = 0.65 + w * 0.70
-						r_aura = 0.9 * w
 					else:
 						var t: float = clampf((p - 0.38) / 0.22, 0.0, 1.0)
 						var rec: float = 1.0 - clampf((p - 0.68) / 0.32, 0.0, 1.0)
@@ -2132,9 +2083,6 @@ func _process(delta: float) -> void:
 						r_elb_rot = Vector3(0.0, 0.0, 0.12)
 						l_arm_rot = Vector3(0.0, 0.0, lerpf(2.65, 1.02, t) * rec + 0.8 * (1.0 - rec))
 						l_elb_rot = Vector3(0.0, 0.0, 0.25)
-						charge_scale = 1.4 * rec + 0.1
-						l_aura = 0.95 * rec
-						r_aura = 1.0 * rec
 				"saber":
 					# Twin Dao Crossed X-Slash
 					if p < 0.34:
@@ -2145,9 +2093,6 @@ func _process(delta: float) -> void:
 						l_elb_rot = Vector3(0.0, 0.0, 0.62)
 						r_arm_rot = Vector3(0.82 * w, 0.45 * w, 1.95 * w)
 						r_elb_rot = Vector3(0.0, 0.0, 0.62)
-						charge_scale = 0.65 + w * 0.75
-						l_aura = 0.9 * w
-						r_aura = 0.9 * w
 					else:
 						var t: float = clampf((p - 0.34) / 0.22, 0.0, 1.0)
 						var rec: float = 1.0 - clampf((p - 0.66) / 0.34, 0.0, 1.0)
@@ -2158,9 +2103,6 @@ func _process(delta: float) -> void:
 						l_elb_rot = Vector3(0.0, 0.0, 0.18)
 						r_arm_rot = Vector3(lerpf(0.82, -0.68, t) * rec, -0.52 * slash, lerpf(1.95, 1.15, t) * rec + 0.9 * (1.0 - rec))
 						r_elb_rot = Vector3(0.0, 0.0, 0.18)
-						charge_scale = 1.45 * rec + 0.1
-						l_aura = 1.0 * rec
-						r_aura = 1.0 * rec
 				"guandao":
 					# Wide Guan Dao Dragon Cleave (220° sweeping arc!)
 					if p < 0.38:
@@ -2171,8 +2113,6 @@ func _process(delta: float) -> void:
 						r_elb_rot = Vector3(0.0, 0.0, 0.38)
 						l_arm_rot = Vector3(-0.35 * w, -0.45 * w, 1.25)
 						l_elb_rot = Vector3(0.0, 0.0, 0.65)
-						charge_scale = 0.7 + w * 0.85
-						r_aura = 1.0 * w
 					else:
 						var t: float = clampf((p - 0.38) / 0.24, 0.0, 1.0)
 						var rec: float = 1.0 - clampf((p - 0.70) / 0.30, 0.0, 1.0)
@@ -2183,9 +2123,6 @@ func _process(delta: float) -> void:
 						r_elb_rot = Vector3(0.0, 0.0, 0.08)
 						l_arm_rot = Vector3(0.0, lerpf(-0.45, 0.85, t) * rec, 1.22)
 						l_elb_rot = Vector3(0.0, 0.0, 0.42)
-						charge_scale = 1.65 * rec + 0.15
-						r_aura = 1.0 * rec
-						l_aura = 0.65 * rec
 				_:
 					# Iron Fist Double Chi Palm Thrust
 					if p < 0.35:
@@ -2196,9 +2133,6 @@ func _process(delta: float) -> void:
 						l_elb_rot = Vector3(0.0, 0.0, 1.48)
 						r_arm_rot = Vector3(0.35, 0.0, lerpf(0.9, -0.58, w))
 						r_elb_rot = Vector3(0.0, 0.0, 1.48)
-						charge_scale = 0.65 + w * 0.75
-						l_aura = 0.85 * w
-						r_aura = 0.85 * w
 					else:
 						var t: float = clampf((p - 0.35) / 0.25, 0.0, 1.0)
 						var recover: float = 1.0 - clampf((p - 0.65) / 0.35, 0.0, 1.0)
@@ -2209,9 +2143,6 @@ func _process(delta: float) -> void:
 						l_elb_rot = Vector3(0.0, 0.0, lerpf(1.48, 0.05, thrust))
 						r_arm_rot = Vector3(0.18, 0.0, lerpf(-0.58, 1.64, t) * recover + 0.92 * (1.0 - recover))
 						r_elb_rot = Vector3(0.0, 0.0, lerpf(1.48, 0.05, thrust))
-						charge_scale = 1.48 * recover + 0.1
-						l_aura = 1.0 * recover
-						r_aura = 1.0 * recover
 			blend = 26.0
 
 		State.SPECIAL: # Dragon/Tiger Chi Wave
@@ -2225,9 +2156,6 @@ func _process(delta: float) -> void:
 				l_elb_rot = Vector3(0.0, 0.0, 1.65)
 				r_arm_rot = Vector3(0.22, 0.0, -0.45 * w)
 				r_elb_rot = Vector3(0.0, 0.0, 1.65)
-				charge_scale = 0.8 + w * 0.9
-				l_aura = 1.0
-				r_aura = 1.0
 			else:
 				var r: float = clampf((p - 0.40) / 0.20, 0.0, 1.0)
 				hips_pos.y = 0.80
@@ -2236,9 +2164,6 @@ func _process(delta: float) -> void:
 				l_elb_rot = Vector3(0.0, 0.0, lerpf(1.65, 0.06, r))
 				r_arm_rot = Vector3(0.14, 0.0, lerpf(-0.45, 1.66, r))
 				r_elb_rot = Vector3(0.0, 0.0, lerpf(1.65, 0.06, r))
-				charge_scale = maxf(0.2, 1.7 * (1.0 - p))
-				l_aura = 1.0 * (1.0 - p * 0.5)
-				r_aura = 1.0 * (1.0 - p * 0.5)
 			blend = 24.0
 
 		State.HITSTUN:
@@ -2306,35 +2231,10 @@ func _process(delta: float) -> void:
 	if _sash_front_flap != null:
 		_sash_front_flap.rotation.z = 0.08 + speed_sway * 0.55 + sin(_anim_time * 5.2) * 0.08
 
-	# Fist chi aura glow
-	if _left_aura_mat != null:
-		_left_aura_mat.albedo_color.a = l_aura * 0.72
-		_left_chi_aura.visible = l_aura > 0.04
-		var ls: float = 0.7 + l_aura * 0.65
-		_left_chi_aura.scale = Vector3(ls, ls, ls)
-	if _right_aura_mat != null:
-		_right_aura_mat.albedo_color.a = r_aura * 0.72
-		_right_chi_aura.visible = r_aura > 0.04
-		var rs: float = 0.7 + r_aura * 0.65
-		_right_chi_aura.scale = Vector3(rs, rs, rs)
-
-	# Golden angular chi shield
-	if _block_shield != null:
-		_block_shield.visible = show_shield
-		if show_shield:
-			var flash_boost: float = 0.45 if _shield_flash_timer > 0.0 else 0.0
-			_block_shield_mat.albedo_color = Color(chi_color.r, chi_color.g, chi_color.b, 0.30 + flash_boost)
-			var sp: float = 1.0 + sin(_anim_time * 18.0) * 0.04
-			_block_shield.scale = Vector3.ONE * sp
-			_block_shield.rotation.y = _anim_time * 2.2
-
-	# Charge aura
-	if _chi_charge_aura != null:
-		_chi_charge_aura.visible = show_charge
-		if show_charge:
-			_chi_charge_aura.scale = Vector3.ONE * charge_scale
-			_chi_charge_aura.rotation.y = -_anim_time * 3.6
-			_chi_charge_mat.albedo_color = Color(chi_color.r, chi_color.g, chi_color.b, 0.28)
+	# Stylized cartoon chi aura VFX (only toggle on state change)
+	if show_charge != _chi_aura_active:
+		_chi_aura_active = show_charge
+		COMBAT_VFX.set_chi_aura(self, show_charge, chi_color)
 
 	# Grounded contact shadow disc (tracks fighter X/Z)
 	if _contact_shadow != null and _contact_shadow_mat != null:
@@ -2355,144 +2255,21 @@ func _set_hit_flash(enabled: bool) -> void:
 			mesh.material_override = _hit_flash_mat if enabled else null
 
 
-func _spawn_hit_sparks(pos: Vector3, spark_color: Color, heavy: bool) -> void:
+func _spawn_hit_sparks(pos: Vector3, spark_color: Color, heavy: bool, blocked: bool = false) -> void:
 	var host: Node = get_parent()
 	if host == null:
 		return
-
-	var root := Node3D.new()
-	host.add_child(root)
-	root.global_position = pos
-
-	var tween := host.create_tween()
-	tween.set_parallel(true)
-
-	# Bright central impact flash
-	var flash := MeshInstance3D.new()
-	var flash_sphere := SphereMesh.new()
-	flash_sphere.radius = 0.42 if heavy else 0.24
-	flash_sphere.height = flash_sphere.radius * 2.0
-	flash_sphere.radial_segments = 5
-	flash_sphere.rings = 2
-	flash.mesh = flash_sphere
-	var flash_mat := StandardMaterial3D.new()
-	flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	flash_mat.albedo_color = Color(1.0, 0.96, 0.85, 0.95)
-	flash.material_override = flash_mat
-	root.add_child(flash)
-	tween.tween_property(flash, "scale", Vector3.ONE * (1.85 if heavy else 1.35), 0.16)
-	tween.tween_property(flash_mat, "albedo_color:a", 0.0, 0.16)
-
-	# Fast-expanding low-poly hit shockwave ring oriented toward the camera on heavy / chi impacts
-	if heavy:
-		var ring := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = 0.18
-		torus.outer_radius = 0.30
-		torus.rings = 6
-		torus.ring_segments = 4
-		ring.mesh = torus
-		var ring_mat := StandardMaterial3D.new()
-		ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		ring_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		var rc: Color = spark_color.lightened(0.28)
-		ring_mat.albedo_color = Color(rc.r, rc.g, rc.b, 0.92)
-		ring.material_override = ring_mat
-		root.add_child(ring)
-		var vp: Viewport = get_viewport()
-		var cam: Camera3D = vp.get_camera_3d() if vp != null else null
-		if cam != null:
-			ring.look_at(cam.global_position, Vector3.UP)
-			ring.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-		else:
-			ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-		ring.scale = Vector3.ONE * 0.45
-		tween.tween_property(ring, "scale", Vector3.ONE * 3.45, 0.24).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-		tween.tween_property(ring_mat, "albedo_color:a", 0.0, 0.24).set_ease(Tween.EASE_IN)
-
-	var count: int = 16 if heavy else 9
-	for i in range(count):
-		var spark := MeshInstance3D.new()
-		var s_mesh := SphereMesh.new()
-		s_mesh.radius = randf_range(0.045, 0.105 if heavy else 0.08)
-		s_mesh.height = s_mesh.radius * 2.0
-		s_mesh.radial_segments = 5
-		s_mesh.rings = 2
-		spark.mesh = s_mesh
-
-		var s_mat := StandardMaterial3D.new()
-		s_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		s_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		s_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		var c: Color = spark_color.lightened(randf_range(0.0, 0.45))
-		s_mat.albedo_color = Color(c.r, c.g, c.b, 1.0)
-		spark.material_override = s_mat
-		root.add_child(spark)
-
-		var angle: float = randf() * TAU
-		var dist: float = randf_range(0.75, 1.75) if heavy else randf_range(0.45, 1.05)
-		var target_pos := Vector3(cos(angle) * dist, sin(angle) * dist, randf_range(-0.35, 0.35))
-		var dur: float = randf_range(0.16, 0.30)
-		tween.tween_property(spark, "position", target_pos, dur).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-		tween.tween_property(spark, "scale", Vector3.ONE * 0.08, dur)
-		tween.tween_property(s_mat, "albedo_color:a", 0.0, dur)
-
-	tween.chain().tween_callback(root.queue_free)
+	if blocked:
+		COMBAT_VFX.spawn_block_sparks(host, pos, -_facing_dir, false)
+	else:
+		COMBAT_VFX.spawn_hit_spark(host, pos, heavy, float(facing), spark_color)
 
 
 func _spawn_dust_puff(pos: Vector3, dir: Vector3, intensity: float = 1.0) -> void:
 	var host: Node = get_parent()
 	if host == null:
 		return
-
-	var root := Node3D.new()
-	host.add_child(root)
-	root.global_position = Vector3(pos.x, maxf(0.06, pos.y + 0.06), pos.z)
-
-	var tween := host.create_tween()
-	tween.set_parallel(true)
-
-	var flat_dir := Vector3(dir.x, 0.0, dir.z)
-	var has_dir: bool = flat_dir.length_squared() > 0.0025
-	if has_dir:
-		flat_dir = flat_dir.normalized()
-
-	var count: int = 6 if intensity >= 1.1 else 4
-	for i in range(count):
-		var puff := MeshInstance3D.new()
-		var p_mesh := SphereMesh.new()
-		var r: float = randf_range(0.08, 0.15) * intensity
-		p_mesh.radius = r
-		p_mesh.height = r * 1.65
-		p_mesh.radial_segments = 5
-		p_mesh.rings = 2
-		puff.mesh = p_mesh
-
-		var p_mat := StandardMaterial3D.new()
-		p_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		p_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		var tone: float = randf_range(0.76, 0.90)
-		p_mat.albedo_color = Color(tone, tone * 0.91, tone * 0.76, 0.58)
-		puff.material_override = p_mat
-		root.add_child(puff)
-
-		var target_pos: Vector3
-		if has_dir:
-			var dist: float = randf_range(0.35, 0.95) * intensity
-			target_pos = flat_dir * dist + Vector3(randf_range(-0.28, 0.28), randf_range(0.14, 0.42) * intensity, randf_range(-0.28, 0.28))
-		else:
-			target_pos = Vector3(randf_range(-0.65, 0.65) * intensity, randf_range(0.14, 0.42) * intensity, randf_range(-0.65, 0.65) * intensity)
-		var dur: float = randf_range(0.20, 0.34)
-		puff.scale = Vector3.ONE * 0.55
-		tween.tween_property(puff, "position", target_pos, dur).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-		tween.tween_property(puff, "scale", Vector3.ONE * randf_range(1.35, 1.95), dur).set_ease(Tween.EASE_OUT)
-		tween.tween_property(p_mat, "albedo_color:a", 0.0, dur)
-
-	tween.chain().tween_callback(root.queue_free)
+	COMBAT_VFX.spawn_dust_puff(host, pos, dir, 6 if intensity >= 1.1 else 4, intensity)
 
 
 func _make_lofted_mesh(rings: Array, sides: int = 8) -> ArrayMesh:
