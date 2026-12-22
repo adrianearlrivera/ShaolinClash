@@ -392,6 +392,54 @@ func _run_all_tests() -> void:
 		"Focus indices: start=%d -> right=%d -> down=%d" % [idx_start, idx_right, idx_down]
 	)
 
+	# --- Test 13: Blender GLB Model Loading ---
+	var glb_paths := [
+		"res://assets/models/shaolin_monk.glb",
+		"res://assets/models/weapon_bo_staff.glb",
+		"res://assets/models/weapon_dao_saber.glb",
+		"res://assets/models/weapon_guandao.glb",
+		"res://assets/models/prop_guardian_lion.glb",
+		"res://assets/models/prop_incense_brazier.glb",
+		"res://assets/models/prop_stone_toro.glb",
+		"res://assets/models/prop_training_dummy.glb",
+	]
+	var monk_parts := [
+		"HipsMesh",
+		"SashFrontMesh",
+		"SashTailAMesh",
+		"SashTailBMesh",
+		"TorsoMesh",
+		"HeadMesh",
+		"LeftUpperArmMesh",
+		"LeftForearmMesh",
+		"RightUpperArmMesh",
+		"RightForearmMesh",
+		"LeftThighMesh",
+		"LeftShinMesh",
+		"RightThighMesh",
+		"RightShinMesh",
+	]
+	var t13_ok := true
+	var loaded_count: int = 0
+	for path in glb_paths:
+		var meshes := GLTFModelLoader.get_meshes(path)
+		var has_meshes := meshes.size() > 0
+		if has_meshes:
+			loaded_count += 1
+		t13_ok = _assert_true(has_meshes, "Expected non-empty meshes from %s" % path) and t13_ok
+
+	var monk_meshes := GLTFModelLoader.get_meshes("res://assets/models/shaolin_monk.glb")
+	var missing_parts: Array[String] = []
+	for part in monk_parts:
+		if not monk_meshes.has(part):
+			missing_parts.append(part)
+	t13_ok = _assert_true(missing_parts.is_empty(), "shaolin_monk.glb missing parts: %s" % ", ".join(missing_parts)) and t13_ok
+	_record(
+		"Test 13 — Blender GLB Model Loading",
+		t13_ok,
+		"%d/%d GLB models loaded, shaolin_monk.glb parts=%d/14" % [loaded_count, glb_paths.size(), monk_parts.size() - missing_parts.size()]
+	)
+
 	main.queue_free()
 	await _await_process_frames(1)
 	_finish()

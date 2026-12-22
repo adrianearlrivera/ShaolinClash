@@ -1188,6 +1188,23 @@ func _build_visual_rig() -> void:
 	var bead_mat := _make_mat(Color(0.36, 0.20, 0.10), 0.62)
 	var eye_mat := _make_mat(Color(0.08, 0.07, 0.06), 0.50)
 
+	var monk_meshes: Dictionary = GLTFModelLoader.get_meshes("res://assets/models/shaolin_monk.glb")
+	var use_monk_glb: bool = monk_meshes.has("TorsoMesh")
+	var monk_mat_map: Dictionary = {}
+	if use_monk_glb:
+		monk_mat_map = {
+			"Robe": PS1Materials.make_ps1_material(robe_color, "cloth", Vector2(2.0, 2.0)),
+			"RobeDark": PS1Materials.make_ps1_material(robe_color.darkened(0.20), "cloth", Vector2(2.0, 2.0)),
+			"Sash": PS1Materials.make_ps1_material(sash_color, "cloth", Vector2(2.0, 2.0)),
+			"Skin": PS1Materials.make_ps1_material(Color(0.86, 0.65, 0.48), "skin", Vector2(1.5, 1.5)),
+			"SkinShade": PS1Materials.make_ps1_material(Color(0.58, 0.40, 0.28), "skin", Vector2(1.5, 1.5)),
+			"Cream": PS1Materials.make_ps1_material(Color(0.92, 0.87, 0.75), "cloth", Vector2(2.0, 2.0)),
+			"Shoe": PS1Materials.make_ps1_material(Color(0.12, 0.10, 0.09), "cloth", Vector2(1.5, 1.5)),
+			"Bead": PS1Materials.make_ps1_material(Color(0.36, 0.20, 0.10), "wood", Vector2(1.5, 1.5)),
+			"Eye": eye_mat,
+			"Brow": brow_mat,
+		}
+
 	_visual_root = Node3D.new()
 	_visual_root.name = "VisualRoot"
 	add_child(_visual_root)
@@ -1198,178 +1215,189 @@ func _build_visual_rig() -> void:
 	_hips.position = Vector3(0.0, 0.86, 0.0)
 	_visual_root.add_child(_hips)
 
-	# Flared Gouraud-shaded Shaolin kung-fu robe skirt / pelvis (multi-ring loft)
-	_add_loft(_hips, "RobeSkirt", [
-		{ "y": -0.27, "rx": 0.245, "rz": 0.305, "x_off": -0.004 },
-		{ "y": -0.17, "rx": 0.215, "rz": 0.268, "x_off": -0.002 },
-		{ "y": -0.06, "rx": 0.182, "rz": 0.232, "x_off": -0.006 },
-		{ "y": 0.04, "rx": 0.156, "rz": 0.205, "x_off": -0.008 },
-	], 8, robe_dark_mat, Vector3.ZERO)
-
-	# Thick wrapped crimson sash belt + sculpted front knot accent
-	_add_loft(_hips, "SashBelt", [
-		{ "y": -0.01, "rx": 0.190, "rz": 0.238, "x_off": -0.006 },
-		{ "y": 0.045, "rx": 0.206, "rz": 0.252, "x_off": -0.002 },
-		{ "y": 0.105, "rx": 0.198, "rz": 0.242, "x_off": -0.004 },
-		{ "y": 0.140, "rx": 0.168, "rz": 0.214, "x_off": -0.008 },
-	], 8, sash_mat, Vector3.ZERO)
-	_add_loft(_hips, "SashKnot", [
-		{ "y": -0.04, "rx": 0.036, "rz": 0.044, "x_off": 0.0 },
-		{ "y": 0.0, "rx": 0.056, "rz": 0.066, "x_off": 0.008 },
-		{ "y": 0.04, "rx": 0.042, "rz": 0.050, "x_off": 0.002 },
-	], 6, sash_mat, Vector3(0.205, 0.055, 0.0))
-
 	# Organic tapered front hanging cloth sash flap
 	_sash_front_flap = Node3D.new()
 	_sash_front_flap.name = "SashFrontFlap"
 	_sash_front_flap.position = Vector3(0.21, 0.04, 0.0)
 	_hips.add_child(_sash_front_flap)
-	_add_loft(_sash_front_flap, "FrontFlapMesh", [
-		{ "y": -0.36, "rx": 0.014, "rz": 0.062, "x_off": 0.028 },
-		{ "y": -0.22, "rx": 0.020, "rz": 0.078, "x_off": 0.016 },
-		{ "y": -0.08, "rx": 0.022, "rz": 0.086, "x_off": 0.006 },
-		{ "y": 0.01, "rx": 0.018, "rz": 0.068, "x_off": 0.0 },
-	], 6, sash_mat, Vector3(0.01, 0.0, 0.0))
 
 	# Swaying tapered side/back sash tails
 	_sash_tail_a = Node3D.new()
 	_sash_tail_a.name = "SashTailA"
 	_sash_tail_a.position = Vector3(-0.19, 0.05, 0.13)
 	_hips.add_child(_sash_tail_a)
-	_add_loft(_sash_tail_a, "SashTailAMesh", [
-		{ "y": -0.38, "rx": 0.014, "rz": 0.036, "x_off": -0.042 },
-		{ "y": -0.22, "rx": 0.018, "rz": 0.052, "x_off": -0.024 },
-		{ "y": -0.07, "rx": 0.016, "rz": 0.060, "x_off": -0.008 },
-		{ "y": 0.01, "rx": 0.014, "rz": 0.046, "x_off": 0.0 },
-	], 6, sash_mat, Vector3(-0.01, 0.0, 0.0))
 
 	_sash_tail_b = Node3D.new()
 	_sash_tail_b.name = "SashTailB"
 	_sash_tail_b.position = Vector3(-0.19, 0.05, -0.11)
 	_hips.add_child(_sash_tail_b)
-	_add_loft(_sash_tail_b, "SashTailBMesh", [
-		{ "y": -0.32, "rx": 0.012, "rz": 0.032, "x_off": -0.036 },
-		{ "y": -0.18, "rx": 0.016, "rz": 0.046, "x_off": -0.020 },
-		{ "y": -0.06, "rx": 0.015, "rz": 0.052, "x_off": -0.006 },
-		{ "y": 0.01, "rx": 0.012, "rz": 0.040, "x_off": 0.0 },
-	], 6, sash_mat, Vector3(-0.01, 0.0, 0.0))
 
-	# Broad V-Tapered Sculpted Martial-Artist Torso (continuous 8-ring loft)
+	# Broad V-Tapered Sculpted Martial-Artist Torso
 	_torso = Node3D.new()
 	_torso.name = "Torso"
 	_torso.position = Vector3(0.0, 0.09, 0.0)
 	_hips.add_child(_torso)
 
-	# Single continuous human torso: hips -> narrow waist -> arched ribs -> broad pectorals -> shoulders -> sloping traps -> neck base
-	_add_loft(_torso, "HumanTorso", [
-		{ "y": -0.06, "rx": 0.155, "rz": 0.215, "x_off": -0.005 },
-		{ "y": 0.04, "rx": 0.135, "rz": 0.185, "x_off": -0.012 },
-		{ "y": 0.16, "rx": 0.155, "rz": 0.220, "x_off": -0.002 },
-		{ "y": 0.28, "rx": 0.185, "rz": 0.275, "x_off": 0.016 },
-		{ "y": 0.39, "rx": 0.205, "rz": 0.325, "x_off": 0.028 },
-		{ "y": 0.49, "rx": 0.175, "rz": 0.295, "x_off": 0.012 },
-		{ "y": 0.56, "rx": 0.125, "rz": 0.195, "x_off": 0.004 },
-		{ "y": 0.60, "rx": 0.088, "rz": 0.105, "x_off": 0.0 },
-	], 8, robe_mat, Vector3.ZERO)
-
-	# Draped kung-fu vest/tunic trim panels & crossed Shaolin lapels hugging pectoral contour
-	_add_loft(_torso, "InnerTunic", [
-		{ "y": 0.27, "rx": 0.028, "rz": 0.072, "x_off": 0.010 },
-		{ "y": 0.39, "rx": 0.036, "rz": 0.095, "x_off": 0.026 },
-		{ "y": 0.50, "rx": 0.030, "rz": 0.082, "x_off": 0.010 },
-	], 6, cream_mat, Vector3(0.202, 0.0, 0.0))
-	var lapel_l := _add_box(_torso, "LapelL", Vector3(0.048, 0.34, 0.064), sash_mat, Vector3(0.222, 0.355, -0.078))
-	lapel_l.rotation_degrees = Vector3(26.0, 0.0, 8.0)
-	var lapel_r := _add_box(_torso, "LapelR", Vector3(0.048, 0.34, 0.064), sash_mat, Vector3(0.222, 0.355, 0.078))
-	lapel_r.rotation_degrees = Vector3(-26.0, 0.0, 8.0)
-
-	# Subtle draped shoulder vest hem accent
-	_add_loft(_torso, "TunicTrim", [
-		{ "y": 0.48, "rx": 0.172, "rz": 0.292, "x_off": 0.012 },
-		{ "y": 0.535, "rx": 0.148, "rz": 0.242, "x_off": 0.006 },
-		{ "y": 0.575, "rx": 0.112, "rz": 0.162, "x_off": 0.002 },
-	], 8, robe_dark_mat, Vector3.ZERO)
-
-	# Low-poly wooden prayer bead necklace (smooth Gouraud beads)
-	var beads_root := Node3D.new()
-	beads_root.name = "PrayerBeads"
-	beads_root.position = Vector3(0.055, 0.46, 0.0)
-	beads_root.rotation_degrees = Vector3(0.0, 0.0, -30.0)
-	_torso.add_child(beads_root)
-	var bead_count: int = 10
-	for i in range(bead_count):
-		var a: float = (float(i) / float(bead_count)) * TAU
-		var bw: float = 0.078 if i == 0 else 0.054
-		var b_pos := Vector3(cos(a) * 0.225, 0.0, sin(a) * 0.235)
-		var bead := _add_smooth_prism(beads_root, "Bead_%d" % i, bw, bw, bw * 0.92, bw * 0.92, bw * 0.85, 6, bead_mat, b_pos)
-		bead.rotation_degrees = Vector3(float(i) * 19.0, float(i) * 37.0, 0.0)
-
-	# --- Sculpted Continuous 8-Ring Human Head (oval PS1 cranium, jaw, neck) ---
+	# Head pivot
 	_head = Node3D.new()
 	_head.name = "Head"
 	_head.position = Vector3(0.0, 0.56, 0.0)
 	_torso.add_child(_head)
 
-	# Continuous human head loft: neck base -> throat -> chin/jaw -> cheeks/mouth -> temples/eyes -> forehead -> crown
-	_add_loft(_head, "HumanHead", [
-		{ "y": -0.04, "rx": 0.084, "rz": 0.092, "x_off": -0.008 },
-		{ "y": 0.03, "rx": 0.072, "rz": 0.074, "x_off": -0.004 },
-		{ "y": 0.075, "rx": 0.098, "rz": 0.092, "x_off": 0.026 },
-		{ "y": 0.135, "rx": 0.122, "rz": 0.114, "x_off": 0.022 },
-		{ "y": 0.195, "rx": 0.138, "rz": 0.124, "x_off": 0.012 },
-		{ "y": 0.265, "rx": 0.136, "rz": 0.122, "x_off": -0.002 },
-		{ "y": 0.325, "rx": 0.104, "rz": 0.094, "x_off": -0.010 },
-		{ "y": 0.358, "rx": 0.038, "rz": 0.034, "x_off": -0.012 },
-	], 8, skin_mat, Vector3.ZERO)
+	if use_monk_glb:
+		_attach_monk_glb_part(_hips, monk_meshes, "HipsMesh", monk_mat_map, robe_dark_mat)
+		_attach_monk_glb_part(_sash_front_flap, monk_meshes, "SashFrontMesh", monk_mat_map, sash_mat)
+		_attach_monk_glb_part(_sash_tail_a, monk_meshes, "SashTailAMesh", monk_mat_map, sash_mat)
+		_attach_monk_glb_part(_sash_tail_b, monk_meshes, "SashTailBMesh", monk_mat_map, sash_mat)
+		_attach_monk_glb_part(_torso, monk_meshes, "TorsoMesh", monk_mat_map, robe_mat)
+		_attach_monk_glb_part(_head, monk_meshes, "HeadMesh", monk_mat_map, skin_mat)
+	else:
+		# Flared Gouraud-shaded Shaolin kung-fu robe skirt / pelvis (multi-ring loft)
+		_add_loft(_hips, "RobeSkirt", [
+			{ "y": -0.27, "rx": 0.245, "rz": 0.305, "x_off": -0.004 },
+			{ "y": -0.17, "rx": 0.215, "rz": 0.268, "x_off": -0.002 },
+			{ "y": -0.06, "rx": 0.182, "rz": 0.232, "x_off": -0.006 },
+			{ "y": 0.04, "rx": 0.156, "rz": 0.205, "x_off": -0.008 },
+		], 8, robe_dark_mat, Vector3.ZERO)
 
-	# Sculpted nose bridge wedge
-	var nose := _add_loft(_head, "Nose", [
-		{ "y": -0.032, "rx": 0.026, "rz": 0.022, "x_off": 0.008 },
-		{ "y": 0.0, "rx": 0.020, "rz": 0.018, "x_off": 0.004 },
-		{ "y": 0.034, "rx": 0.013, "rz": 0.015, "x_off": -0.004 },
-	], 6, skin_mat, Vector3(0.146, 0.148, 0.0))
-	nose.rotation_degrees = Vector3(0.0, 0.0, 12.0)
+		# Thick wrapped crimson sash belt + sculpted front knot accent
+		_add_loft(_hips, "SashBelt", [
+			{ "y": -0.01, "rx": 0.190, "rz": 0.238, "x_off": -0.006 },
+			{ "y": 0.045, "rx": 0.206, "rz": 0.252, "x_off": -0.002 },
+			{ "y": 0.105, "rx": 0.198, "rz": 0.242, "x_off": -0.004 },
+			{ "y": 0.140, "rx": 0.168, "rz": 0.214, "x_off": -0.008 },
+		], 8, sash_mat, Vector3.ZERO)
+		_add_loft(_hips, "SashKnot", [
+			{ "y": -0.04, "rx": 0.036, "rz": 0.044, "x_off": 0.0 },
+			{ "y": 0.0, "rx": 0.056, "rz": 0.066, "x_off": 0.008 },
+			{ "y": 0.04, "rx": 0.042, "rz": 0.050, "x_off": 0.002 },
+		], 6, sash_mat, Vector3(0.205, 0.055, 0.0))
 
-	# Subtle shaded eye sockets + focused martial-artist eyes & thin angled brows
-	_add_smooth_prism(_head, "LeftSocket", 0.026, 0.052, 0.022, 0.048, 0.032, 6, socket_mat, Vector3(0.132, 0.178, -0.052))
-	_add_smooth_prism(_head, "RightSocket", 0.026, 0.052, 0.022, 0.048, 0.032, 6, socket_mat, Vector3(0.132, 0.178, 0.052))
-	_add_box(_head, "LeftEye", Vector3(0.018, 0.015, 0.030), eye_mat, Vector3(0.143, 0.176, -0.052))
-	_add_box(_head, "RightEye", Vector3(0.018, 0.015, 0.030), eye_mat, Vector3(0.143, 0.176, 0.052))
-	var lbrow := _add_box(_head, "LeftBrow", Vector3(0.022, 0.014, 0.054), brow_mat, Vector3(0.142, 0.204, -0.054))
-	lbrow.rotation_degrees = Vector3(-12.0, 0.0, 0.0)
-	var rbrow := _add_box(_head, "RightBrow", Vector3(0.022, 0.014, 0.054), brow_mat, Vector3(0.142, 0.204, 0.054))
-	rbrow.rotation_degrees = Vector3(12.0, 0.0, 0.0)
+		_add_loft(_sash_front_flap, "FrontFlapMesh", [
+			{ "y": -0.36, "rx": 0.014, "rz": 0.062, "x_off": 0.028 },
+			{ "y": -0.22, "rx": 0.020, "rz": 0.078, "x_off": 0.016 },
+			{ "y": -0.08, "rx": 0.022, "rz": 0.086, "x_off": 0.006 },
+			{ "y": 0.01, "rx": 0.018, "rz": 0.068, "x_off": 0.0 },
+		], 6, sash_mat, Vector3(0.01, 0.0, 0.0))
 
-	# Compact sculpted ears
-	_add_loft(_head, "LeftEar", [
-		{ "y": -0.036, "rx": 0.022, "rz": 0.014, "x_off": -0.004 },
-		{ "y": 0.0, "rx": 0.030, "rz": 0.018, "x_off": 0.0 },
-		{ "y": 0.038, "rx": 0.024, "rz": 0.015, "x_off": 0.002 },
-	], 6, skin_mat, Vector3(-0.004, 0.165, -0.126))
-	_add_loft(_head, "RightEar", [
-		{ "y": -0.036, "rx": 0.022, "rz": 0.014, "x_off": -0.004 },
-		{ "y": 0.0, "rx": 0.030, "rz": 0.018, "x_off": 0.0 },
-		{ "y": 0.038, "rx": 0.024, "rz": 0.015, "x_off": 0.002 },
-	], 6, skin_mat, Vector3(-0.004, 0.165, 0.126))
+		_add_loft(_sash_tail_a, "SashTailAMesh", [
+			{ "y": -0.38, "rx": 0.014, "rz": 0.036, "x_off": -0.042 },
+			{ "y": -0.22, "rx": 0.018, "rz": 0.052, "x_off": -0.024 },
+			{ "y": -0.07, "rx": 0.016, "rz": 0.060, "x_off": -0.008 },
+			{ "y": 0.01, "rx": 0.014, "rz": 0.046, "x_off": 0.0 },
+		], 6, sash_mat, Vector3(-0.01, 0.0, 0.0))
 
-	# Sleek cloth headband hugging oval cranium contour + tapered back tails
-	_add_loft(_head, "BrowBand", [
-		{ "y": 0.218, "rx": 0.144, "rz": 0.130, "x_off": 0.006 },
-		{ "y": 0.244, "rx": 0.146, "rz": 0.132, "x_off": 0.002 },
-		{ "y": 0.268, "rx": 0.142, "rz": 0.128, "x_off": -0.002 },
-	], 8, sash_mat, Vector3.ZERO)
-	var knot_a := _add_loft(_head, "BandTailA", [
-		{ "y": -0.015, "rx": 0.026, "rz": 0.012, "x_off": -0.002 },
-		{ "y": 0.0, "rx": 0.068, "rz": 0.018, "x_off": 0.0 },
-		{ "y": 0.015, "rx": 0.022, "rz": 0.010, "x_off": 0.0 },
-	], 6, sash_mat, Vector3(-0.195, 0.205, 0.036))
-	knot_a.rotation_degrees = Vector3(0.0, 14.0, 26.0)
-	var knot_b := _add_loft(_head, "BandTailB", [
-		{ "y": -0.014, "rx": 0.022, "rz": 0.011, "x_off": -0.002 },
-		{ "y": 0.0, "rx": 0.058, "rz": 0.016, "x_off": 0.0 },
-		{ "y": 0.014, "rx": 0.020, "rz": 0.009, "x_off": 0.0 },
-	], 6, sash_mat, Vector3(-0.185, 0.175, -0.036))
-	knot_b.rotation_degrees = Vector3(0.0, -14.0, 40.0)
+		_add_loft(_sash_tail_b, "SashTailBMesh", [
+			{ "y": -0.32, "rx": 0.012, "rz": 0.032, "x_off": -0.036 },
+			{ "y": -0.18, "rx": 0.016, "rz": 0.046, "x_off": -0.020 },
+			{ "y": -0.06, "rx": 0.015, "rz": 0.052, "x_off": -0.006 },
+			{ "y": 0.01, "rx": 0.012, "rz": 0.040, "x_off": 0.0 },
+		], 6, sash_mat, Vector3(-0.01, 0.0, 0.0))
+
+		# Single continuous human torso: hips -> narrow waist -> arched ribs -> broad pectorals -> shoulders -> sloping traps -> neck base
+		_add_loft(_torso, "HumanTorso", [
+			{ "y": -0.06, "rx": 0.155, "rz": 0.215, "x_off": -0.005 },
+			{ "y": 0.04, "rx": 0.135, "rz": 0.185, "x_off": -0.012 },
+			{ "y": 0.16, "rx": 0.155, "rz": 0.220, "x_off": -0.002 },
+			{ "y": 0.28, "rx": 0.185, "rz": 0.275, "x_off": 0.016 },
+			{ "y": 0.39, "rx": 0.205, "rz": 0.325, "x_off": 0.028 },
+			{ "y": 0.49, "rx": 0.175, "rz": 0.295, "x_off": 0.012 },
+			{ "y": 0.56, "rx": 0.125, "rz": 0.195, "x_off": 0.004 },
+			{ "y": 0.60, "rx": 0.088, "rz": 0.105, "x_off": 0.0 },
+		], 8, robe_mat, Vector3.ZERO)
+
+		# Draped kung-fu vest/tunic trim panels & crossed Shaolin lapels hugging pectoral contour
+		_add_loft(_torso, "InnerTunic", [
+			{ "y": 0.27, "rx": 0.028, "rz": 0.072, "x_off": 0.010 },
+			{ "y": 0.39, "rx": 0.036, "rz": 0.095, "x_off": 0.026 },
+			{ "y": 0.50, "rx": 0.030, "rz": 0.082, "x_off": 0.010 },
+		], 6, cream_mat, Vector3(0.202, 0.0, 0.0))
+		var lapel_l := _add_box(_torso, "LapelL", Vector3(0.048, 0.34, 0.064), sash_mat, Vector3(0.222, 0.355, -0.078))
+		lapel_l.rotation_degrees = Vector3(26.0, 0.0, 8.0)
+		var lapel_r := _add_box(_torso, "LapelR", Vector3(0.048, 0.34, 0.064), sash_mat, Vector3(0.222, 0.355, 0.078))
+		lapel_r.rotation_degrees = Vector3(-26.0, 0.0, 8.0)
+
+		# Subtle draped shoulder vest hem accent
+		_add_loft(_torso, "TunicTrim", [
+			{ "y": 0.48, "rx": 0.172, "rz": 0.292, "x_off": 0.012 },
+			{ "y": 0.535, "rx": 0.148, "rz": 0.242, "x_off": 0.006 },
+			{ "y": 0.575, "rx": 0.112, "rz": 0.162, "x_off": 0.002 },
+		], 8, robe_dark_mat, Vector3.ZERO)
+
+		# Low-poly wooden prayer bead necklace (smooth Gouraud beads)
+		var beads_root := Node3D.new()
+		beads_root.name = "PrayerBeads"
+		beads_root.position = Vector3(0.055, 0.46, 0.0)
+		beads_root.rotation_degrees = Vector3(0.0, 0.0, -30.0)
+		_torso.add_child(beads_root)
+		var bead_count: int = 10
+		for i in range(bead_count):
+			var a: float = (float(i) / float(bead_count)) * TAU
+			var bw: float = 0.078 if i == 0 else 0.054
+			var b_pos := Vector3(cos(a) * 0.225, 0.0, sin(a) * 0.235)
+			var bead := _add_smooth_prism(beads_root, "Bead_%d" % i, bw, bw, bw * 0.92, bw * 0.92, bw * 0.85, 6, bead_mat, b_pos)
+			bead.rotation_degrees = Vector3(float(i) * 19.0, float(i) * 37.0, 0.0)
+
+		# Continuous human head loft: neck base -> throat -> chin/jaw -> cheeks/mouth -> temples/eyes -> forehead -> crown
+		_add_loft(_head, "HumanHead", [
+			{ "y": -0.04, "rx": 0.084, "rz": 0.092, "x_off": -0.008 },
+			{ "y": 0.03, "rx": 0.072, "rz": 0.074, "x_off": -0.004 },
+			{ "y": 0.075, "rx": 0.098, "rz": 0.092, "x_off": 0.026 },
+			{ "y": 0.135, "rx": 0.122, "rz": 0.114, "x_off": 0.022 },
+			{ "y": 0.195, "rx": 0.138, "rz": 0.124, "x_off": 0.012 },
+			{ "y": 0.265, "rx": 0.136, "rz": 0.122, "x_off": -0.002 },
+			{ "y": 0.325, "rx": 0.104, "rz": 0.094, "x_off": -0.010 },
+			{ "y": 0.358, "rx": 0.038, "rz": 0.034, "x_off": -0.012 },
+		], 8, skin_mat, Vector3.ZERO)
+
+		# Sculpted nose bridge wedge
+		var nose := _add_loft(_head, "Nose", [
+			{ "y": -0.032, "rx": 0.026, "rz": 0.022, "x_off": 0.008 },
+			{ "y": 0.0, "rx": 0.020, "rz": 0.018, "x_off": 0.004 },
+			{ "y": 0.034, "rx": 0.013, "rz": 0.015, "x_off": -0.004 },
+		], 6, skin_mat, Vector3(0.146, 0.148, 0.0))
+		nose.rotation_degrees = Vector3(0.0, 0.0, 12.0)
+
+		# Subtle shaded eye sockets + focused martial-artist eyes & thin angled brows
+		_add_smooth_prism(_head, "LeftSocket", 0.026, 0.052, 0.022, 0.048, 0.032, 6, socket_mat, Vector3(0.132, 0.178, -0.052))
+		_add_smooth_prism(_head, "RightSocket", 0.026, 0.052, 0.022, 0.048, 0.032, 6, socket_mat, Vector3(0.132, 0.178, 0.052))
+		_add_box(_head, "LeftEye", Vector3(0.018, 0.015, 0.030), eye_mat, Vector3(0.143, 0.176, -0.052))
+		_add_box(_head, "RightEye", Vector3(0.018, 0.015, 0.030), eye_mat, Vector3(0.143, 0.176, 0.052))
+		var lbrow := _add_box(_head, "LeftBrow", Vector3(0.022, 0.014, 0.054), brow_mat, Vector3(0.142, 0.204, -0.054))
+		lbrow.rotation_degrees = Vector3(-12.0, 0.0, 0.0)
+		var rbrow := _add_box(_head, "RightBrow", Vector3(0.022, 0.014, 0.054), brow_mat, Vector3(0.142, 0.204, 0.054))
+		rbrow.rotation_degrees = Vector3(12.0, 0.0, 0.0)
+
+		# Compact sculpted ears
+		_add_loft(_head, "LeftEar", [
+			{ "y": -0.036, "rx": 0.022, "rz": 0.014, "x_off": -0.004 },
+			{ "y": 0.0, "rx": 0.030, "rz": 0.018, "x_off": 0.0 },
+			{ "y": 0.038, "rx": 0.024, "rz": 0.015, "x_off": 0.002 },
+		], 6, skin_mat, Vector3(-0.004, 0.165, -0.126))
+		_add_loft(_head, "RightEar", [
+			{ "y": -0.036, "rx": 0.022, "rz": 0.014, "x_off": -0.004 },
+			{ "y": 0.0, "rx": 0.030, "rz": 0.018, "x_off": 0.0 },
+			{ "y": 0.038, "rx": 0.024, "rz": 0.015, "x_off": 0.002 },
+		], 6, skin_mat, Vector3(-0.004, 0.165, 0.126))
+
+		# Sleek cloth headband hugging oval cranium contour + tapered back tails
+		_add_loft(_head, "BrowBand", [
+			{ "y": 0.218, "rx": 0.144, "rz": 0.130, "x_off": 0.006 },
+			{ "y": 0.244, "rx": 0.146, "rz": 0.132, "x_off": 0.002 },
+			{ "y": 0.268, "rx": 0.142, "rz": 0.128, "x_off": -0.002 },
+		], 8, sash_mat, Vector3.ZERO)
+		var knot_a := _add_loft(_head, "BandTailA", [
+			{ "y": -0.015, "rx": 0.026, "rz": 0.012, "x_off": -0.002 },
+			{ "y": 0.0, "rx": 0.068, "rz": 0.018, "x_off": 0.0 },
+			{ "y": 0.015, "rx": 0.022, "rz": 0.010, "x_off": 0.0 },
+		], 6, sash_mat, Vector3(-0.195, 0.205, 0.036))
+		knot_a.rotation_degrees = Vector3(0.0, 14.0, 26.0)
+		var knot_b := _add_loft(_head, "BandTailB", [
+			{ "y": -0.014, "rx": 0.022, "rz": 0.011, "x_off": -0.002 },
+			{ "y": 0.0, "rx": 0.058, "rz": 0.016, "x_off": 0.0 },
+			{ "y": 0.014, "rx": 0.020, "rz": 0.009, "x_off": 0.0 },
+		], 6, sash_mat, Vector3(-0.185, 0.175, -0.036))
+		knot_b.rotation_degrees = Vector3(0.0, -14.0, 40.0)
 
 	# Chi Aura Materials
 	_left_aura_mat = StandardMaterial3D.new()
@@ -1384,175 +1412,195 @@ func _build_visual_rig() -> void:
 	_right_aura_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_right_aura_mat.albedo_color = Color(chi_color.r, chi_color.g, chi_color.b, 0.0)
 
-	# --- Left Arm: Sculpted Muscular 5-Ring Upper Arm, 5-Ring Forearm, Wraps & Sculpted Fist ---
+	# --- Left Arm ---
 	_left_arm = Node3D.new()
 	_left_arm.name = "LeftShoulder"
 	_left_arm.position = Vector3(0.0, 0.45, -0.34)
 	_torso.add_child(_left_arm)
-	_add_loft(_left_arm, "LeftUpperArm", [
-		{ "y": -0.285, "rx": 0.068, "rz": 0.062, "x_off": -0.002 },
-		{ "y": -0.17, "rx": 0.088, "rz": 0.078, "x_off": 0.012 },
-		{ "y": -0.08, "rx": 0.096, "rz": 0.086, "x_off": 0.006 },
-		{ "y": 0.015, "rx": 0.102, "rz": 0.098, "x_off": 0.004 },
-		{ "y": 0.065, "rx": 0.055, "rz": 0.055, "x_off": 0.0 },
-	], 8, robe_mat, Vector3.ZERO)
 
 	_left_elbow = Node3D.new()
 	_left_elbow.name = "LeftElbow"
 	_left_elbow.position = Vector3(0.0, -0.28, 0.0)
 	_left_arm.add_child(_left_elbow)
-	_add_loft(_left_elbow, "LeftForearm", [
-		{ "y": -0.255, "rx": 0.048, "rz": 0.044, "x_off": 0.0 },
-		{ "y": -0.20, "rx": 0.056, "rz": 0.050, "x_off": 0.002 },
-		{ "y": -0.12, "rx": 0.068, "rz": 0.062, "x_off": 0.005 },
-		{ "y": -0.045, "rx": 0.076, "rz": 0.070, "x_off": 0.008 },
-		{ "y": 0.018, "rx": 0.064, "rz": 0.060, "x_off": -0.004 },
-	], 8, skin_mat, Vector3.ZERO)
-	_add_loft(_left_elbow, "LWristWrap", [
-		{ "y": -0.252, "rx": 0.054, "rz": 0.050, "x_off": 0.0 },
-		{ "y": -0.205, "rx": 0.062, "rz": 0.056, "x_off": 0.002 },
-		{ "y": -0.155, "rx": 0.068, "rz": 0.062, "x_off": 0.004 },
-	], 8, cream_mat, Vector3.ZERO)
-	# Sculpted human fist (palm + curled knuckles + inward thumb wedge)
-	_add_loft(_left_elbow, "LeftFist", [
-		{ "y": -0.345, "rx": 0.042, "rz": 0.036, "x_off": 0.006 },
-		{ "y": -0.312, "rx": 0.058, "rz": 0.050, "x_off": 0.010 },
-		{ "y": -0.278, "rx": 0.054, "rz": 0.048, "x_off": 0.004 },
-		{ "y": -0.248, "rx": 0.044, "rz": 0.040, "x_off": 0.0 },
-	], 8, skin_mat, Vector3(0.006, 0.0, 0.0))
-	var l_thumb := _add_loft(_left_elbow, "LeftThumb", [
-		{ "y": -0.024, "rx": 0.018, "rz": 0.016, "x_off": 0.004 },
-		{ "y": 0.0, "rx": 0.022, "rz": 0.018, "x_off": 0.0 },
-		{ "y": 0.024, "rx": 0.016, "rz": 0.014, "x_off": -0.002 },
-	], 6, skin_mat, Vector3(0.046, -0.288, 0.030))
-	l_thumb.rotation_degrees = Vector3(24.0, 0.0, -32.0)
+
+	if use_monk_glb:
+		_attach_monk_glb_part(_left_arm, monk_meshes, "LeftUpperArmMesh", monk_mat_map, robe_mat)
+		_attach_monk_glb_part(_left_elbow, monk_meshes, "LeftForearmMesh", monk_mat_map, skin_mat)
+	else:
+		_add_loft(_left_arm, "LeftUpperArm", [
+			{ "y": -0.285, "rx": 0.068, "rz": 0.062, "x_off": -0.002 },
+			{ "y": -0.17, "rx": 0.088, "rz": 0.078, "x_off": 0.012 },
+			{ "y": -0.08, "rx": 0.096, "rz": 0.086, "x_off": 0.006 },
+			{ "y": 0.015, "rx": 0.102, "rz": 0.098, "x_off": 0.004 },
+			{ "y": 0.065, "rx": 0.055, "rz": 0.055, "x_off": 0.0 },
+		], 8, robe_mat, Vector3.ZERO)
+		_add_loft(_left_elbow, "LeftForearm", [
+			{ "y": -0.255, "rx": 0.048, "rz": 0.044, "x_off": 0.0 },
+			{ "y": -0.20, "rx": 0.056, "rz": 0.050, "x_off": 0.002 },
+			{ "y": -0.12, "rx": 0.068, "rz": 0.062, "x_off": 0.005 },
+			{ "y": -0.045, "rx": 0.076, "rz": 0.070, "x_off": 0.008 },
+			{ "y": 0.018, "rx": 0.064, "rz": 0.060, "x_off": -0.004 },
+		], 8, skin_mat, Vector3.ZERO)
+		_add_loft(_left_elbow, "LWristWrap", [
+			{ "y": -0.252, "rx": 0.054, "rz": 0.050, "x_off": 0.0 },
+			{ "y": -0.205, "rx": 0.062, "rz": 0.056, "x_off": 0.002 },
+			{ "y": -0.155, "rx": 0.068, "rz": 0.062, "x_off": 0.004 },
+		], 8, cream_mat, Vector3.ZERO)
+		_add_loft(_left_elbow, "LeftFist", [
+			{ "y": -0.345, "rx": 0.042, "rz": 0.036, "x_off": 0.006 },
+			{ "y": -0.312, "rx": 0.058, "rz": 0.050, "x_off": 0.010 },
+			{ "y": -0.278, "rx": 0.054, "rz": 0.048, "x_off": 0.004 },
+			{ "y": -0.248, "rx": 0.044, "rz": 0.040, "x_off": 0.0 },
+		], 8, skin_mat, Vector3(0.006, 0.0, 0.0))
+		var l_thumb := _add_loft(_left_elbow, "LeftThumb", [
+			{ "y": -0.024, "rx": 0.018, "rz": 0.016, "x_off": 0.004 },
+			{ "y": 0.0, "rx": 0.022, "rz": 0.018, "x_off": 0.0 },
+			{ "y": 0.024, "rx": 0.016, "rz": 0.014, "x_off": -0.002 },
+		], 6, skin_mat, Vector3(0.046, -0.288, 0.030))
+		l_thumb.rotation_degrees = Vector3(24.0, 0.0, -32.0)
+
 	_left_hand_socket = Node3D.new()
 	_left_hand_socket.name = "LeftHandSocket"
 	_left_hand_socket.position = Vector3(0.008, -0.295, 0.0)
 	_left_elbow.add_child(_left_hand_socket)
 	_left_chi_aura = _add_prism_fx(_left_elbow, "LeftChiAura", 0.04, 0.04, 0.34, 0.34, 0.36, 6, _left_aura_mat, Vector3(0.008, -0.295, 0.0))
 
-	# --- Right Arm: Sculpted Muscular 5-Ring Upper Arm, 5-Ring Forearm, Wraps & Sculpted Fist ---
+	# --- Right Arm ---
 	_right_arm = Node3D.new()
 	_right_arm.name = "RightShoulder"
 	_right_arm.position = Vector3(0.0, 0.45, 0.34)
 	_torso.add_child(_right_arm)
-	_add_loft(_right_arm, "RightUpperArm", [
-		{ "y": -0.285, "rx": 0.068, "rz": 0.062, "x_off": -0.002 },
-		{ "y": -0.17, "rx": 0.088, "rz": 0.078, "x_off": 0.012 },
-		{ "y": -0.08, "rx": 0.096, "rz": 0.086, "x_off": 0.006 },
-		{ "y": 0.015, "rx": 0.102, "rz": 0.098, "x_off": 0.004 },
-		{ "y": 0.065, "rx": 0.055, "rz": 0.055, "x_off": 0.0 },
-	], 8, robe_mat, Vector3.ZERO)
 
 	_right_elbow = Node3D.new()
 	_right_elbow.name = "RightElbow"
 	_right_elbow.position = Vector3(0.0, -0.28, 0.0)
 	_right_arm.add_child(_right_elbow)
-	_add_loft(_right_elbow, "RightForearm", [
-		{ "y": -0.255, "rx": 0.048, "rz": 0.044, "x_off": 0.0 },
-		{ "y": -0.20, "rx": 0.056, "rz": 0.050, "x_off": 0.002 },
-		{ "y": -0.12, "rx": 0.068, "rz": 0.062, "x_off": 0.005 },
-		{ "y": -0.045, "rx": 0.076, "rz": 0.070, "x_off": 0.008 },
-		{ "y": 0.018, "rx": 0.064, "rz": 0.060, "x_off": -0.004 },
-	], 8, skin_mat, Vector3.ZERO)
-	_add_loft(_right_elbow, "RWristWrap", [
-		{ "y": -0.252, "rx": 0.054, "rz": 0.050, "x_off": 0.0 },
-		{ "y": -0.205, "rx": 0.062, "rz": 0.056, "x_off": 0.002 },
-		{ "y": -0.155, "rx": 0.068, "rz": 0.062, "x_off": 0.004 },
-	], 8, cream_mat, Vector3.ZERO)
-	# Sculpted human fist (palm + curled knuckles + inward thumb wedge)
-	_add_loft(_right_elbow, "RightFist", [
-		{ "y": -0.345, "rx": 0.042, "rz": 0.036, "x_off": 0.006 },
-		{ "y": -0.312, "rx": 0.058, "rz": 0.050, "x_off": 0.010 },
-		{ "y": -0.278, "rx": 0.054, "rz": 0.048, "x_off": 0.004 },
-		{ "y": -0.248, "rx": 0.044, "rz": 0.040, "x_off": 0.0 },
-	], 8, skin_mat, Vector3(0.006, 0.0, 0.0))
-	var r_thumb := _add_loft(_right_elbow, "RightThumb", [
-		{ "y": -0.024, "rx": 0.018, "rz": 0.016, "x_off": 0.004 },
-		{ "y": 0.0, "rx": 0.022, "rz": 0.018, "x_off": 0.0 },
-		{ "y": 0.024, "rx": 0.016, "rz": 0.014, "x_off": -0.002 },
-	], 6, skin_mat, Vector3(0.046, -0.288, -0.030))
-	r_thumb.rotation_degrees = Vector3(-24.0, 0.0, -32.0)
+
+	if use_monk_glb:
+		_attach_monk_glb_part(_right_arm, monk_meshes, "RightUpperArmMesh", monk_mat_map, robe_mat)
+		_attach_monk_glb_part(_right_elbow, monk_meshes, "RightForearmMesh", monk_mat_map, skin_mat)
+	else:
+		_add_loft(_right_arm, "RightUpperArm", [
+			{ "y": -0.285, "rx": 0.068, "rz": 0.062, "x_off": -0.002 },
+			{ "y": -0.17, "rx": 0.088, "rz": 0.078, "x_off": 0.012 },
+			{ "y": -0.08, "rx": 0.096, "rz": 0.086, "x_off": 0.006 },
+			{ "y": 0.015, "rx": 0.102, "rz": 0.098, "x_off": 0.004 },
+			{ "y": 0.065, "rx": 0.055, "rz": 0.055, "x_off": 0.0 },
+		], 8, robe_mat, Vector3.ZERO)
+		_add_loft(_right_elbow, "RightForearm", [
+			{ "y": -0.255, "rx": 0.048, "rz": 0.044, "x_off": 0.0 },
+			{ "y": -0.20, "rx": 0.056, "rz": 0.050, "x_off": 0.002 },
+			{ "y": -0.12, "rx": 0.068, "rz": 0.062, "x_off": 0.005 },
+			{ "y": -0.045, "rx": 0.076, "rz": 0.070, "x_off": 0.008 },
+			{ "y": 0.018, "rx": 0.064, "rz": 0.060, "x_off": -0.004 },
+		], 8, skin_mat, Vector3.ZERO)
+		_add_loft(_right_elbow, "RWristWrap", [
+			{ "y": -0.252, "rx": 0.054, "rz": 0.050, "x_off": 0.0 },
+			{ "y": -0.205, "rx": 0.062, "rz": 0.056, "x_off": 0.002 },
+			{ "y": -0.155, "rx": 0.068, "rz": 0.062, "x_off": 0.004 },
+		], 8, cream_mat, Vector3.ZERO)
+		_add_loft(_right_elbow, "RightFist", [
+			{ "y": -0.345, "rx": 0.042, "rz": 0.036, "x_off": 0.006 },
+			{ "y": -0.312, "rx": 0.058, "rz": 0.050, "x_off": 0.010 },
+			{ "y": -0.278, "rx": 0.054, "rz": 0.048, "x_off": 0.004 },
+			{ "y": -0.248, "rx": 0.044, "rz": 0.040, "x_off": 0.0 },
+		], 8, skin_mat, Vector3(0.006, 0.0, 0.0))
+		var r_thumb := _add_loft(_right_elbow, "RightThumb", [
+			{ "y": -0.024, "rx": 0.018, "rz": 0.016, "x_off": 0.004 },
+			{ "y": 0.0, "rx": 0.022, "rz": 0.018, "x_off": 0.0 },
+			{ "y": 0.024, "rx": 0.016, "rz": 0.014, "x_off": -0.002 },
+		], 6, skin_mat, Vector3(0.046, -0.288, -0.030))
+		r_thumb.rotation_degrees = Vector3(-24.0, 0.0, -32.0)
+
 	_right_hand_socket = Node3D.new()
 	_right_hand_socket.name = "RightHandSocket"
 	_right_hand_socket.position = Vector3(0.008, -0.295, 0.0)
 	_right_elbow.add_child(_right_hand_socket)
 	_right_chi_aura = _add_prism_fx(_right_elbow, "RightChiAura", 0.04, 0.04, 0.34, 0.34, 0.36, 6, _right_aura_mat, Vector3(0.008, -0.295, 0.0))
 
-	# --- Left Leg: Billowing Baggy Kung-Fu Thigh -> Athletic Wrapped Calf -> Sculpted Kung-Fu Shoe ---
+	# --- Left Leg ---
 	_left_leg = Node3D.new()
 	_left_leg.name = "LeftHip"
 	_left_leg.position = Vector3(0.0, -0.04, -0.165)
 	_hips.add_child(_left_leg)
-	_add_loft(_left_leg, "LeftThigh", [
-		{ "y": -0.415, "rx": 0.095, "rz": 0.090, "x_off": 0.0 },
-		{ "y": -0.33, "rx": 0.142, "rz": 0.132, "x_off": 0.004 },
-		{ "y": -0.21, "rx": 0.168, "rz": 0.156, "x_off": 0.012 },
-		{ "y": -0.08, "rx": 0.155, "rz": 0.145, "x_off": 0.010 },
-		{ "y": 0.035, "rx": 0.132, "rz": 0.128, "x_off": 0.0 },
-	], 8, robe_mat, Vector3.ZERO)
 
 	_left_knee = Node3D.new()
 	_left_knee.name = "LeftKnee"
 	_left_knee.position = Vector3(0.0, -0.40, 0.0)
 	_left_leg.add_child(_left_knee)
-	_add_loft(_left_knee, "LeftShin", [
-		{ "y": -0.365, "rx": 0.062, "rz": 0.058, "x_off": 0.0 },
-		{ "y": -0.285, "rx": 0.072, "rz": 0.066, "x_off": -0.004 },
-		{ "y": -0.185, "rx": 0.090, "rz": 0.082, "x_off": -0.012 },
-		{ "y": -0.085, "rx": 0.102, "rz": 0.094, "x_off": -0.018 },
-		{ "y": 0.025, "rx": 0.090, "rz": 0.086, "x_off": 0.008 },
-	], 8, cream_mat, Vector3.ZERO)
-	_add_loft(_left_knee, "LAnkleBand", [
-		{ "y": -0.355, "rx": 0.068, "rz": 0.064, "x_off": 0.0 },
-		{ "y": -0.322, "rx": 0.074, "rz": 0.068, "x_off": -0.002 },
-		{ "y": -0.290, "rx": 0.078, "rz": 0.072, "x_off": -0.004 },
-	], 8, sash_mat, Vector3.ZERO)
-	_add_loft(_left_knee, "LeftFoot", [
-		{ "y": -0.436, "rx": 0.138, "rz": 0.060, "x_off": 0.068 },
-		{ "y": -0.422, "rx": 0.145, "rz": 0.066, "x_off": 0.074 },
-		{ "y": -0.405, "rx": 0.132, "rz": 0.068, "x_off": 0.066 },
-		{ "y": -0.382, "rx": 0.095, "rz": 0.062, "x_off": 0.032 },
-		{ "y": -0.355, "rx": 0.068, "rz": 0.056, "x_off": 0.005 },
-	], 8, shoe_mat, Vector3.ZERO)
 
-	# --- Right Leg: Billowing Baggy Kung-Fu Thigh -> Athletic Wrapped Calf -> Sculpted Kung-Fu Shoe ---
+	if use_monk_glb:
+		_attach_monk_glb_part(_left_leg, monk_meshes, "LeftThighMesh", monk_mat_map, robe_mat)
+		_attach_monk_glb_part(_left_knee, monk_meshes, "LeftShinMesh", monk_mat_map, cream_mat)
+	else:
+		_add_loft(_left_leg, "LeftThigh", [
+			{ "y": -0.415, "rx": 0.095, "rz": 0.090, "x_off": 0.0 },
+			{ "y": -0.33, "rx": 0.142, "rz": 0.132, "x_off": 0.004 },
+			{ "y": -0.21, "rx": 0.168, "rz": 0.156, "x_off": 0.012 },
+			{ "y": -0.08, "rx": 0.155, "rz": 0.145, "x_off": 0.010 },
+			{ "y": 0.035, "rx": 0.132, "rz": 0.128, "x_off": 0.0 },
+		], 8, robe_mat, Vector3.ZERO)
+		_add_loft(_left_knee, "LeftShin", [
+			{ "y": -0.365, "rx": 0.062, "rz": 0.058, "x_off": 0.0 },
+			{ "y": -0.285, "rx": 0.072, "rz": 0.066, "x_off": -0.004 },
+			{ "y": -0.185, "rx": 0.090, "rz": 0.082, "x_off": -0.012 },
+			{ "y": -0.085, "rx": 0.102, "rz": 0.094, "x_off": -0.018 },
+			{ "y": 0.025, "rx": 0.090, "rz": 0.086, "x_off": 0.008 },
+		], 8, cream_mat, Vector3.ZERO)
+		_add_loft(_left_knee, "LAnkleBand", [
+			{ "y": -0.355, "rx": 0.068, "rz": 0.064, "x_off": 0.0 },
+			{ "y": -0.322, "rx": 0.074, "rz": 0.068, "x_off": -0.002 },
+			{ "y": -0.290, "rx": 0.078, "rz": 0.072, "x_off": -0.004 },
+		], 8, sash_mat, Vector3.ZERO)
+		_add_loft(_left_knee, "LeftFoot", [
+			{ "y": -0.436, "rx": 0.138, "rz": 0.060, "x_off": 0.068 },
+			{ "y": -0.422, "rx": 0.145, "rz": 0.066, "x_off": 0.074 },
+			{ "y": -0.405, "rx": 0.132, "rz": 0.068, "x_off": 0.066 },
+			{ "y": -0.382, "rx": 0.095, "rz": 0.062, "x_off": 0.032 },
+			{ "y": -0.355, "rx": 0.068, "rz": 0.056, "x_off": 0.005 },
+		], 8, shoe_mat, Vector3.ZERO)
+
+	# --- Right Leg ---
 	_right_leg = Node3D.new()
 	_right_leg.name = "RightHip"
 	_right_leg.position = Vector3(0.0, -0.04, 0.165)
 	_hips.add_child(_right_leg)
-	_add_loft(_right_leg, "RightThigh", [
-		{ "y": -0.415, "rx": 0.095, "rz": 0.090, "x_off": 0.0 },
-		{ "y": -0.33, "rx": 0.142, "rz": 0.132, "x_off": 0.004 },
-		{ "y": -0.21, "rx": 0.168, "rz": 0.156, "x_off": 0.012 },
-		{ "y": -0.08, "rx": 0.155, "rz": 0.145, "x_off": 0.010 },
-		{ "y": 0.035, "rx": 0.132, "rz": 0.128, "x_off": 0.0 },
-	], 8, robe_mat, Vector3.ZERO)
 
 	_right_knee = Node3D.new()
 	_right_knee.name = "RightKnee"
 	_right_knee.position = Vector3(0.0, -0.40, 0.0)
 	_right_leg.add_child(_right_knee)
-	_add_loft(_right_knee, "RightShin", [
-		{ "y": -0.365, "rx": 0.062, "rz": 0.058, "x_off": 0.0 },
-		{ "y": -0.285, "rx": 0.072, "rz": 0.066, "x_off": -0.004 },
-		{ "y": -0.185, "rx": 0.090, "rz": 0.082, "x_off": -0.012 },
-		{ "y": -0.085, "rx": 0.102, "rz": 0.094, "x_off": -0.018 },
-		{ "y": 0.025, "rx": 0.090, "rz": 0.086, "x_off": 0.008 },
-	], 8, cream_mat, Vector3.ZERO)
-	_add_loft(_right_knee, "RAnkleBand", [
-		{ "y": -0.355, "rx": 0.068, "rz": 0.064, "x_off": 0.0 },
-		{ "y": -0.322, "rx": 0.074, "rz": 0.068, "x_off": -0.002 },
-		{ "y": -0.290, "rx": 0.078, "rz": 0.072, "x_off": -0.004 },
-	], 8, sash_mat, Vector3.ZERO)
-	_add_loft(_right_knee, "RightFoot", [
-		{ "y": -0.436, "rx": 0.138, "rz": 0.060, "x_off": 0.068 },
-		{ "y": -0.422, "rx": 0.145, "rz": 0.066, "x_off": 0.074 },
-		{ "y": -0.405, "rx": 0.132, "rz": 0.068, "x_off": 0.066 },
-		{ "y": -0.382, "rx": 0.095, "rz": 0.062, "x_off": 0.032 },
-		{ "y": -0.355, "rx": 0.068, "rz": 0.056, "x_off": 0.005 },
-	], 8, shoe_mat, Vector3.ZERO)
+
+	if use_monk_glb:
+		_attach_monk_glb_part(_right_leg, monk_meshes, "RightThighMesh", monk_mat_map, robe_mat)
+		_attach_monk_glb_part(_right_knee, monk_meshes, "RightShinMesh", monk_mat_map, cream_mat)
+	else:
+		_add_loft(_right_leg, "RightThigh", [
+			{ "y": -0.415, "rx": 0.095, "rz": 0.090, "x_off": 0.0 },
+			{ "y": -0.33, "rx": 0.142, "rz": 0.132, "x_off": 0.004 },
+			{ "y": -0.21, "rx": 0.168, "rz": 0.156, "x_off": 0.012 },
+			{ "y": -0.08, "rx": 0.155, "rz": 0.145, "x_off": 0.010 },
+			{ "y": 0.035, "rx": 0.132, "rz": 0.128, "x_off": 0.0 },
+		], 8, robe_mat, Vector3.ZERO)
+		_add_loft(_right_knee, "RightShin", [
+			{ "y": -0.365, "rx": 0.062, "rz": 0.058, "x_off": 0.0 },
+			{ "y": -0.285, "rx": 0.072, "rz": 0.066, "x_off": -0.004 },
+			{ "y": -0.185, "rx": 0.090, "rz": 0.082, "x_off": -0.012 },
+			{ "y": -0.085, "rx": 0.102, "rz": 0.094, "x_off": -0.018 },
+			{ "y": 0.025, "rx": 0.090, "rz": 0.086, "x_off": 0.008 },
+		], 8, cream_mat, Vector3.ZERO)
+		_add_loft(_right_knee, "RAnkleBand", [
+			{ "y": -0.355, "rx": 0.068, "rz": 0.064, "x_off": 0.0 },
+			{ "y": -0.322, "rx": 0.074, "rz": 0.068, "x_off": -0.002 },
+			{ "y": -0.290, "rx": 0.078, "rz": 0.072, "x_off": -0.004 },
+		], 8, sash_mat, Vector3.ZERO)
+		_add_loft(_right_knee, "RightFoot", [
+			{ "y": -0.436, "rx": 0.138, "rz": 0.060, "x_off": 0.068 },
+			{ "y": -0.422, "rx": 0.145, "rz": 0.066, "x_off": 0.074 },
+			{ "y": -0.405, "rx": 0.132, "rz": 0.068, "x_off": 0.066 },
+			{ "y": -0.382, "rx": 0.095, "rz": 0.062, "x_off": 0.032 },
+			{ "y": -0.355, "rx": 0.068, "rz": 0.056, "x_off": 0.005 },
+		], 8, shoe_mat, Vector3.ZERO)
 
 	# Angular low-poly Chi Block Shield (faceted 6-sided prism barrier)
 	_block_shield_mat = StandardMaterial3D.new()
@@ -1614,11 +1662,32 @@ func _rebuild_weapons() -> void:
 			pass
 
 
+func _attach_monk_glb_part(parent: Node3D, meshes: Dictionary, mesh_name: String, mat_map: Dictionary, fallback_mat: Material) -> void:
+	if not meshes.has(mesh_name):
+		return
+	var mesh: Mesh = meshes[mesh_name] as Mesh
+	if mesh == null:
+		return
+	var mi := GLTFModelLoader.attach_mesh(parent, mesh, mesh_name, mat_map, fallback_mat)
+	_body_meshes.append(mi)
+
+
 func _build_bo_staff() -> Node3D:
 	var root := Node3D.new()
 	root.name = "BoStaff"
 	# Extend along hand forward/up axis so punches/swings sweep naturally
 	root.rotation_degrees = Vector3(0.0, 0.0, 82.0)
+
+	var meshes: Dictionary = GLTFModelLoader.get_meshes("res://assets/models/weapon_bo_staff.glb")
+	if not meshes.is_empty():
+		var mat_map := {
+			"Wood": PS1Materials.make_ps1_material(Color(0.46, 0.27, 0.13), "wood", Vector2(1.0, 4.0)),
+			"Grip": PS1Materials.make_ps1_material(Color(0.70, 0.14, 0.14), "cloth", Vector2(1.5, 1.5)),
+			"Gold": _make_metal_mat(Color(0.92, 0.74, 0.24), 0.30, 0.78),
+		}
+		var fallback := PS1Materials.make_ps1_material(Color(0.46, 0.27, 0.13), "wood", Vector2(1.0, 4.0))
+		GLTFModelLoader.attach_all_meshes(root, "res://assets/models/weapon_bo_staff.glb", mat_map, fallback)
+		return root
 
 	var wood_mat := _make_mat(Color(0.46, 0.27, 0.13), 0.72)
 	var gold_mat := _make_metal_mat(Color(0.92, 0.74, 0.24), 0.30, 0.78)
@@ -1640,6 +1709,19 @@ func _build_dao_saber(is_left: bool) -> Node3D:
 	var root := Node3D.new()
 	root.name = "DaoSaberL" if is_left else "DaoSaberR"
 	root.rotation_degrees = Vector3(0.0, 0.0, 78.0)
+
+	var meshes: Dictionary = GLTFModelLoader.get_meshes("res://assets/models/weapon_dao_saber.glb")
+	if not meshes.is_empty():
+		var mat_map := {
+			"Wood": PS1Materials.make_ps1_material(Color(0.28, 0.14, 0.09), "wood", Vector2(1.0, 2.0)),
+			"Gold": _make_metal_mat(Color(0.90, 0.70, 0.22), 0.34, 0.75),
+			"Tassel": PS1Materials.make_ps1_material(Color(0.86, 0.10, 0.12), "cloth", Vector2(1.5, 1.5)),
+			"Steel": _make_metal_mat(Color(0.84, 0.87, 0.92), 0.22, 0.88),
+			"Edge": _make_metal_mat(Color(0.96, 0.98, 1.0), 0.14, 0.95),
+		}
+		var fallback := _make_metal_mat(Color(0.84, 0.87, 0.92), 0.22, 0.88)
+		GLTFModelLoader.attach_all_meshes(root, "res://assets/models/weapon_dao_saber.glb", mat_map, fallback)
+		return root
 
 	var steel_mat := _make_metal_mat(Color(0.84, 0.87, 0.92), 0.22, 0.88)
 	var edge_mat := _make_metal_mat(Color(0.96, 0.98, 1.0), 0.14, 0.95)
@@ -1669,6 +1751,20 @@ func _build_guandao() -> Node3D:
 	var root := Node3D.new()
 	root.name = "GuanDao"
 	root.rotation_degrees = Vector3(0.0, 0.0, 82.0)
+
+	var meshes: Dictionary = GLTFModelLoader.get_meshes("res://assets/models/weapon_guandao.glb")
+	if not meshes.is_empty():
+		var mat_map := {
+			"Wood": PS1Materials.make_ps1_material(Color(0.24, 0.11, 0.08), "wood", Vector2(1.0, 4.0)),
+			"Gold": _make_metal_mat(Color(0.95, 0.76, 0.22), 0.28, 0.82),
+			"Steel": _make_metal_mat(Color(0.86, 0.90, 0.88), 0.20, 0.86),
+			"Tassel": PS1Materials.make_ps1_material(Color(0.88, 0.12, 0.12), "cloth", Vector2(1.5, 1.5)),
+			"Edge": _make_metal_mat(Color(0.95, 0.98, 0.96), 0.14, 0.94),
+			"Jade": _make_metal_mat(Color(0.28, 0.80, 0.62), 0.24, 0.45),
+		}
+		var fallback := _make_metal_mat(Color(0.86, 0.90, 0.88), 0.20, 0.86)
+		GLTFModelLoader.attach_all_meshes(root, "res://assets/models/weapon_guandao.glb", mat_map, fallback)
+		return root
 
 	var shaft_mat := _make_mat(Color(0.24, 0.11, 0.08), 0.55)
 	var gold_mat := _make_metal_mat(Color(0.95, 0.76, 0.22), 0.28, 0.82)

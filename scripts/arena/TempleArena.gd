@@ -878,6 +878,20 @@ func _build_courtyard_props() -> void:
 	_build_guardian_lion(props, Vector3(2.95, 0.0, -4.35), -14.0, "GuardianLion_Right")
 
 
+func _get_prop_material_map() -> Dictionary:
+	return {
+		"StoneDark": _mat_stone_dark,
+		"StoneLight": _mat_stone_light,
+		"StoneLion": _mat_stone_lion,
+		"WoodDark": _mat_wood_dark,
+		"WoodWarm": _mat_wood_warm,
+		"Crimson": _mat_crimson,
+		"Gold": _mat_gold,
+		"Bronze": _mat_bronze,
+		"ToroGlow": _mat_toro_glow,
+	}
+
+
 func _build_training_dummy(parent: Node, pos: Vector3, rot_y_deg: float, node_name: String) -> void:
 	var dummy := Node3D.new()
 	dummy.name = node_name
@@ -885,29 +899,35 @@ func _build_training_dummy(parent: Node, pos: Vector3, rot_y_deg: float, node_na
 	dummy.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
 	parent.add_child(dummy)
 
-	# Heavy timber floor stand & vertical side posts
-	_add_mesh(dummy, _box_mesh(Vector3(1.18, 0.12, 0.24)), _mat_wood_dark, Vector3(0.0, 0.06, -0.05))
-	_add_mesh(dummy, _box_mesh(Vector3(0.24, 0.12, 0.92)), _mat_wood_dark, Vector3(0.0, 0.06, 0.0))
-	_add_mesh(dummy, _box_mesh(Vector3(0.11, 1.52, 0.11)), _mat_wood_dark, Vector3(-0.48, 0.80, -0.08))
-	_add_mesh(dummy, _box_mesh(Vector3(0.11, 1.52, 0.11)), _mat_wood_dark, Vector3(0.48, 0.80, -0.08))
-	# Two horizontal mounting slats holding the dummy trunk
-	_add_mesh(dummy, _box_mesh(Vector3(1.14, 0.10, 0.08)), _mat_wood_dark, Vector3(0.0, 1.24, -0.08))
-	_add_mesh(dummy, _box_mesh(Vector3(1.14, 0.10, 0.08)), _mat_wood_dark, Vector3(0.0, 0.78, -0.08))
+	var loaded: Array[MeshInstance3D] = GLTFModelLoader.attach_all_meshes(
+		dummy,
+		"res://assets/models/prop_training_dummy.glb",
+		_get_prop_material_map()
+	)
+	if loaded.is_empty():
+		# Heavy timber floor stand & vertical side posts
+		_add_mesh(dummy, _box_mesh(Vector3(1.18, 0.12, 0.24)), _mat_wood_dark, Vector3(0.0, 0.06, -0.05))
+		_add_mesh(dummy, _box_mesh(Vector3(0.24, 0.12, 0.92)), _mat_wood_dark, Vector3(0.0, 0.06, 0.0))
+		_add_mesh(dummy, _box_mesh(Vector3(0.11, 1.52, 0.11)), _mat_wood_dark, Vector3(-0.48, 0.80, -0.08))
+		_add_mesh(dummy, _box_mesh(Vector3(0.11, 1.52, 0.11)), _mat_wood_dark, Vector3(0.48, 0.80, -0.08))
+		# Two horizontal mounting slats holding the dummy trunk
+		_add_mesh(dummy, _box_mesh(Vector3(1.14, 0.10, 0.08)), _mat_wood_dark, Vector3(0.0, 1.24, -0.08))
+		_add_mesh(dummy, _box_mesh(Vector3(1.14, 0.10, 0.08)), _mat_wood_dark, Vector3(0.0, 0.78, -0.08))
 
-	# Main vertical faceted wooden dummy trunk
-	_add_mesh(dummy, _cylinder_mesh(0.135, 0.145, 1.72, 6), _mat_wood_warm, Vector3(0.0, 1.02, 0.04))
-	# Decorative dark top cap & gold binding band
-	_add_mesh(dummy, _cylinder_mesh(0.14, 0.14, 0.08, 6), _mat_gold, Vector3(0.0, 1.84, 0.04))
-	_add_mesh(dummy, _cylinder_mesh(0.15, 0.15, 0.06, 6), _mat_crimson, Vector3(0.0, 1.56, 0.04))
+		# Main vertical faceted wooden dummy trunk
+		_add_mesh(dummy, _cylinder_mesh(0.135, 0.145, 1.72, 6), _mat_wood_warm, Vector3(0.0, 1.02, 0.04))
+		# Decorative dark top cap & gold binding band
+		_add_mesh(dummy, _cylinder_mesh(0.14, 0.14, 0.08, 6), _mat_gold, Vector3(0.0, 1.84, 0.04))
+		_add_mesh(dummy, _cylinder_mesh(0.15, 0.15, 0.06, 6), _mat_crimson, Vector3(0.0, 1.56, 0.04))
 
-	# Two upper staggered Wing Chun arms protruding forward
-	_add_mesh(dummy, _cylinder_mesh(0.032, 0.048, 0.56, 6), _mat_wood_warm, Vector3(-0.10, 1.42, 0.28), Vector3(84.0, 14.0, 0.0))
-	_add_mesh(dummy, _cylinder_mesh(0.032, 0.048, 0.56, 6), _mat_wood_warm, Vector3(0.10, 1.32, 0.28), Vector3(84.0, -14.0, 0.0))
-	# Middle thrusting arm
-	_add_mesh(dummy, _cylinder_mesh(0.030, 0.046, 0.52, 6), _mat_wood_warm, Vector3(0.0, 1.04, 0.28), Vector3(90.0, 0.0, 0.0))
-	# Lower bent wooden knee/leg arm
-	_add_mesh(dummy, _cylinder_mesh(0.042, 0.056, 0.44, 6), _mat_wood_warm, Vector3(0.0, 0.62, 0.22), Vector3(68.0, 0.0, 0.0))
-	_add_mesh(dummy, _cylinder_mesh(0.034, 0.044, 0.42, 6), _mat_wood_warm, Vector3(0.0, 0.36, 0.38), Vector3(12.0, 0.0, 0.0))
+		# Two upper staggered Wing Chun arms protruding forward
+		_add_mesh(dummy, _cylinder_mesh(0.032, 0.048, 0.56, 6), _mat_wood_warm, Vector3(-0.10, 1.42, 0.28), Vector3(84.0, 14.0, 0.0))
+		_add_mesh(dummy, _cylinder_mesh(0.032, 0.048, 0.56, 6), _mat_wood_warm, Vector3(0.10, 1.32, 0.28), Vector3(84.0, -14.0, 0.0))
+		# Middle thrusting arm
+		_add_mesh(dummy, _cylinder_mesh(0.030, 0.046, 0.52, 6), _mat_wood_warm, Vector3(0.0, 1.04, 0.28), Vector3(90.0, 0.0, 0.0))
+		# Lower bent wooden knee/leg arm
+		_add_mesh(dummy, _cylinder_mesh(0.042, 0.056, 0.44, 6), _mat_wood_warm, Vector3(0.0, 0.62, 0.22), Vector3(68.0, 0.0, 0.0))
+		_add_mesh(dummy, _cylinder_mesh(0.034, 0.044, 0.42, 6), _mat_wood_warm, Vector3(0.0, 0.36, 0.38), Vector3(12.0, 0.0, 0.0))
 
 
 func _build_stone_toro(parent: Node, pos: Vector3, node_name: String) -> void:
@@ -916,28 +936,34 @@ func _build_stone_toro(parent: Node, pos: Vector3, node_name: String) -> void:
 	toro.position = pos
 	parent.add_child(toro)
 
-	# Hexagonal base, pillar, middle tray, warm firebox, pyramidal stone cap & lotus finial
-	_add_mesh(toro, _cylinder_mesh(0.38, 0.46, 0.22, 6), _mat_stone_dark, Vector3(0.0, 0.11, 0.0))
-	_add_mesh(toro, _cylinder_mesh(0.18, 0.22, 0.96, 6), _mat_stone_light, Vector3(0.0, 0.70, 0.0))
-	_add_mesh(toro, _cylinder_mesh(0.42, 0.28, 0.18, 6), _mat_stone_dark, Vector3(0.0, 1.26, 0.0))
-
-	# Warm glowing firebox core with 4 thin stone corner mullions
-	_add_mesh(
+	var loaded: Array[MeshInstance3D] = GLTFModelLoader.attach_all_meshes(
 		toro,
-		_cylinder_mesh(0.19, 0.19, 0.34, 6),
-		_mat_toro_glow,
-		Vector3(0.0, 1.52, 0.0),
-		Vector3.ZERO,
-		"FireboxGlow",
-		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"res://assets/models/prop_stone_toro.glb",
+		_get_prop_material_map()
 	)
-	for i in range(4):
-		var a: float = float(i) * PI * 0.5 + PI * 0.25
-		_add_mesh(toro, _box_mesh(Vector3(0.06, 0.38, 0.06)), _mat_stone_light, Vector3(cos(a) * 0.23, 1.52, sin(a) * 0.23))
+	if loaded.is_empty():
+		# Hexagonal base, pillar, middle tray, warm firebox, pyramidal stone cap & lotus finial
+		_add_mesh(toro, _cylinder_mesh(0.38, 0.46, 0.22, 6), _mat_stone_dark, Vector3(0.0, 0.11, 0.0))
+		_add_mesh(toro, _cylinder_mesh(0.18, 0.22, 0.96, 6), _mat_stone_light, Vector3(0.0, 0.70, 0.0))
+		_add_mesh(toro, _cylinder_mesh(0.42, 0.28, 0.18, 6), _mat_stone_dark, Vector3(0.0, 1.26, 0.0))
 
-	# Sweeping low-poly stone pagoda cap & angular gold-tipped finial
-	_add_mesh(toro, _cylinder_mesh(0.10, 0.58, 0.38, 6), _mat_stone_dark, Vector3(0.0, 1.88, 0.0))
-	_add_mesh(toro, PS1Materials.make_tapered_limb(0.22, 0.22, 0.04, 0.04, 0.24, 6), _mat_gold, Vector3(0.0, 2.16, 0.0))
+		# Warm glowing firebox core with 4 thin stone corner mullions
+		_add_mesh(
+			toro,
+			_cylinder_mesh(0.19, 0.19, 0.34, 6),
+			_mat_toro_glow,
+			Vector3(0.0, 1.52, 0.0),
+			Vector3.ZERO,
+			"FireboxGlow",
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
+		for i in range(4):
+			var a: float = float(i) * PI * 0.5 + PI * 0.25
+			_add_mesh(toro, _box_mesh(Vector3(0.06, 0.38, 0.06)), _mat_stone_light, Vector3(cos(a) * 0.23, 1.52, sin(a) * 0.23))
+
+		# Sweeping low-poly stone pagoda cap & angular gold-tipped finial
+		_add_mesh(toro, _cylinder_mesh(0.10, 0.58, 0.38, 6), _mat_stone_dark, Vector3(0.0, 1.88, 0.0))
+		_add_mesh(toro, PS1Materials.make_tapered_limb(0.22, 0.22, 0.04, 0.04, 0.24, 6), _mat_gold, Vector3(0.0, 2.16, 0.0))
 
 	var light := OmniLight3D.new()
 	light.position = Vector3(0.0, 1.54, 0.15)
@@ -955,28 +981,35 @@ func _build_guardian_lion(parent: Node, pos: Vector3, rot_y_deg: float, node_nam
 	lion.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
 	parent.add_child(lion)
 
-	# Carved stone pedestal
-	_add_mesh(lion, _box_mesh(Vector3(0.96, 0.22, 1.04)), _mat_stone_dark, Vector3(0.0, 0.11, 0.0))
-	_add_mesh(lion, _box_mesh(Vector3(0.82, 0.68, 0.88)), _mat_stone_light, Vector3(0.0, 0.56, 0.0))
-	_add_mesh(lion, _box_mesh(Vector3(0.94, 0.14, 1.00)), _mat_stone_dark, Vector3(0.0, 0.96, 0.0))
+	var loaded: Array[MeshInstance3D] = GLTFModelLoader.attach_all_meshes(
+		lion,
+		"res://assets/models/prop_guardian_lion.glb",
+		_get_prop_material_map()
+	)
+	if loaded.is_empty():
+		# Carved stone pedestal
+		_add_mesh(lion, _box_mesh(Vector3(0.96, 0.22, 1.04)), _mat_stone_dark, Vector3(0.0, 0.11, 0.0))
+		_add_mesh(lion, _box_mesh(Vector3(0.82, 0.68, 0.88)), _mat_stone_light, Vector3(0.0, 0.56, 0.0))
+		_add_mesh(lion, _box_mesh(Vector3(0.94, 0.14, 1.00)), _mat_stone_dark, Vector3(0.0, 0.96, 0.0))
 
-	# Low-poly seated guardian lion statue on top of pedestal (base y = 1.03)
-	var sy: float = 1.03
-	_add_mesh(lion, _box_mesh(Vector3(0.56, 0.34, 0.64)), _mat_stone_lion, Vector3(0.0, sy + 0.17, -0.06))
-	# Broad chest angled upright
-	_add_mesh(lion, _box_mesh(Vector3(0.50, 0.54, 0.38)), _mat_stone_lion, Vector3(0.0, sy + 0.44, 0.10), Vector3(-16.0, 0.0, 0.0))
-	# Front legs
-	_add_mesh(lion, _box_mesh(Vector3(0.14, 0.42, 0.16)), _mat_stone_lion, Vector3(-0.18, sy + 0.21, 0.26))
-	_add_mesh(lion, _box_mesh(Vector3(0.14, 0.42, 0.16)), _mat_stone_lion, Vector3(0.18, sy + 0.21, 0.26))
-	# Faceted angular lion head, mane & snout
-	_add_mesh(lion, PS1Materials.make_tapered_limb(0.56, 0.56, 0.42, 0.42, 0.48, 6), _mat_stone_dark, Vector3(0.0, sy + 0.78, 0.16))
-	_add_mesh(lion, _box_mesh(Vector3(0.32, 0.28, 0.28)), _mat_stone_lion, Vector3(0.0, sy + 0.78, 0.26))
-	_add_mesh(lion, _box_mesh(Vector3(0.22, 0.14, 0.18)), _mat_stone_light, Vector3(0.0, sy + 0.72, 0.40))
-	# Gold angular guardian bell collar accent
-	_add_mesh(lion, PS1Materials.make_tapered_limb(0.14, 0.14, 0.08, 0.08, 0.14, 5), _mat_gold, Vector3(0.0, sy + 0.54, 0.30))
+		# Low-poly seated guardian lion statue on top of pedestal (base y = 1.03)
+		var sy: float = 1.03
+		_add_mesh(lion, _box_mesh(Vector3(0.56, 0.34, 0.64)), _mat_stone_lion, Vector3(0.0, sy + 0.17, -0.06))
+		# Broad chest angled upright
+		_add_mesh(lion, _box_mesh(Vector3(0.50, 0.54, 0.38)), _mat_stone_lion, Vector3(0.0, sy + 0.44, 0.10), Vector3(-16.0, 0.0, 0.0))
+		# Front legs
+		_add_mesh(lion, _box_mesh(Vector3(0.14, 0.42, 0.16)), _mat_stone_lion, Vector3(-0.18, sy + 0.21, 0.26))
+		_add_mesh(lion, _box_mesh(Vector3(0.14, 0.42, 0.16)), _mat_stone_lion, Vector3(0.18, sy + 0.21, 0.26))
+		# Faceted angular lion head, mane & snout
+		_add_mesh(lion, PS1Materials.make_tapered_limb(0.56, 0.56, 0.42, 0.42, 0.48, 6), _mat_stone_dark, Vector3(0.0, sy + 0.78, 0.16))
+		_add_mesh(lion, _box_mesh(Vector3(0.32, 0.28, 0.28)), _mat_stone_lion, Vector3(0.0, sy + 0.78, 0.26))
+		_add_mesh(lion, _box_mesh(Vector3(0.22, 0.14, 0.18)), _mat_stone_light, Vector3(0.0, sy + 0.72, 0.40))
+		# Gold angular guardian bell collar accent
+		_add_mesh(lion, PS1Materials.make_tapered_limb(0.14, 0.14, 0.08, 0.08, 0.14, 5), _mat_gold, Vector3(0.0, sy + 0.54, 0.30))
 
 
 func _build_braziers() -> void:
+	var prop_mats: Dictionary = _get_prop_material_map()
 	var positions: Array[Vector3] = [
 		Vector3(-5.0, 0.0, -3.25),
 		Vector3(5.0, 0.0, -3.25),
@@ -987,29 +1020,35 @@ func _build_braziers() -> void:
 		brazier.position = positions[idx]
 		add_child(brazier)
 
-		_add_mesh(brazier, _cylinder_mesh(0.76, 0.84, 0.16, 8), _mat_stone_dark, Vector3(0.0, 0.08, 0.0))
+		var loaded: Array[MeshInstance3D] = GLTFModelLoader.attach_all_meshes(
+			brazier,
+			"res://assets/models/prop_incense_brazier.glb",
+			prop_mats
+		)
+		if loaded.is_empty():
+			_add_mesh(brazier, _cylinder_mesh(0.76, 0.84, 0.16, 8), _mat_stone_dark, Vector3(0.0, 0.08, 0.0))
 
-		for leg_i in range(3):
-			var angle_rad: float = float(leg_i) * TAU / 3.0
-			var leg_pos := Vector3(cos(angle_rad) * 0.36, 0.52, sin(angle_rad) * 0.36)
-			var leg := _add_mesh(brazier, _cylinder_mesh(0.07, 0.09, 0.84, 6), _mat_bronze, leg_pos)
-			leg.rotation = Vector3(-sin(angle_rad) * 0.16, 0.0, cos(angle_rad) * 0.16)
+			for leg_i in range(3):
+				var angle_rad: float = float(leg_i) * TAU / 3.0
+				var leg_pos := Vector3(cos(angle_rad) * 0.36, 0.52, sin(angle_rad) * 0.36)
+				var leg := _add_mesh(brazier, _cylinder_mesh(0.07, 0.09, 0.84, 6), _mat_bronze, leg_pos)
+				leg.rotation = Vector3(-sin(angle_rad) * 0.16, 0.0, cos(angle_rad) * 0.16)
 
-		_add_mesh(brazier, _cylinder_mesh(0.66, 0.38, 0.52, 10), _mat_bronze, Vector3(0.0, 1.06, 0.0))
-		var rim := TorusMesh.new()
-		rim.inner_radius = 0.58
-		rim.outer_radius = 0.69
-		rim.rings = 16
-		rim.ring_segments = 6
-		_add_mesh(brazier, rim, _mat_gold, Vector3(0.0, 1.32, 0.0))
+			_add_mesh(brazier, _cylinder_mesh(0.66, 0.38, 0.52, 10), _mat_bronze, Vector3(0.0, 1.06, 0.0))
+			var rim := TorusMesh.new()
+			rim.inner_radius = 0.58
+			rim.outer_radius = 0.69
+			rim.rings = 16
+			rim.ring_segments = 6
+			_add_mesh(brazier, rim, _mat_gold, Vector3(0.0, 1.32, 0.0))
 
-		var handle := TorusMesh.new()
-		handle.inner_radius = 0.10
-		handle.outer_radius = 0.135
-		handle.rings = 12
-		handle.ring_segments = 6
-		_add_mesh(brazier, handle, _mat_gold, Vector3(-0.66, 1.06, 0.0), Vector3(0.0, 90.0, 0.0))
-		_add_mesh(brazier, handle, _mat_gold, Vector3(0.66, 1.06, 0.0), Vector3(0.0, 90.0, 0.0))
+			var handle := TorusMesh.new()
+			handle.inner_radius = 0.10
+			handle.outer_radius = 0.135
+			handle.rings = 12
+			handle.ring_segments = 6
+			_add_mesh(brazier, handle, _mat_gold, Vector3(-0.66, 1.06, 0.0), Vector3(0.0, 90.0, 0.0))
+			_add_mesh(brazier, handle, _mat_gold, Vector3(0.66, 1.06, 0.0), Vector3(0.0, 90.0, 0.0))
 
 		_add_mesh(
 			brazier,
