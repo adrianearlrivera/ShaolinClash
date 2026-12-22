@@ -130,6 +130,7 @@ MATERIAL_SPECS = {
     "RobeDark":  ((0.68, 0.34, 0.06, 1.0), 0.86, 0.0),
     "Sash":      ((0.76, 0.11, 0.11, 1.0), 0.78, 0.0),
     "Skin":      ((0.86, 0.65, 0.48, 1.0), 0.66, 0.0),
+    "Face":      ((0.84, 0.66, 0.52, 1.0), 0.64, 0.0),
     "SkinShade": ((0.56, 0.38, 0.26, 1.0), 0.82, 0.0),
     "Cream":     ((0.92, 0.87, 0.75, 1.0), 0.84, 0.0),
     "Shoe":      ((0.12, 0.10, 0.09, 1.0), 0.82, 0.0),
@@ -1029,57 +1030,6 @@ def build_head() -> PartBuilder:
             offset=(0.108, 0.130, sz), scale=(1.0, 0.72, 0.90), smooth=True,
         )
 
-    # Subtle realistic lips & mouth crease
-    pb.add_ribbon([
-        {"y": 0.106, "x": 0.095, "z": -0.022, "half_w": 0.003, "half_t": 0.004},
-        {"y": 0.108, "x": 0.105, "z":  0.000, "half_w": 0.0035, "half_t": 0.0055},
-        {"y": 0.106, "x": 0.095, "z":  0.022, "half_w": 0.003, "half_t": 0.004},
-    ], mat_name="SkinShade", smooth=True, subdivisions=1, cross_points=6)
-    pb.add_ribbon([
-        {"y": 0.100, "x": 0.094, "z": -0.019, "half_w": 0.0035, "half_t": 0.004},
-        {"y": 0.099, "x": 0.104, "z":  0.000, "half_w": 0.004, "half_t": 0.006},
-        {"y": 0.100, "x": 0.094, "z":  0.019, "half_w": 0.0035, "half_t": 0.004},
-    ], mat_name="Skin", smooth=True, subdivisions=1, cross_points=6)
-
-    # Realistic recessed eye sockets (SkinShade), off-white sclera (Cream), dark iris (Eye), upper eyelid overhang (Skin)
-    for sz in (-0.032, 0.032):
-        # Socket shadow recess
-        pb.add_loft([
-            {"y": -0.009, "rx": 0.007, "rz": 0.016},
-            {"y":  0.000, "rx": 0.009, "rz": 0.018},
-            {"y":  0.009, "rx": 0.007, "rz": 0.016},
-        ], sides=8, mat_name="SkinShade", offset=(0.096, 0.172, sz), smooth=True)
-        # Off-white sclera (Cream)
-        pb.add_uv_sphere(
-            radius=0.010, segs=8, rings=4, mat_name="Cream",
-            offset=(0.098, 0.172, sz), scale=(0.55, 0.50, 1.15), smooth=True,
-        )
-        # Dark brown/black iris (Eye)
-        pb.add_uv_sphere(
-            radius=0.0055, segs=8, rings=4, mat_name="Eye",
-            offset=(0.103, 0.172, sz), scale=(0.45, 0.72, 0.85), smooth=True,
-        )
-        # Crisp upper eyelid overhang (Skin)
-        pb.add_ribbon([
-            {"y": 0.174, "x": 0.097, "z": sz - 0.014, "half_w": 0.0028, "half_t": 0.005},
-            {"y": 0.178, "x": 0.106, "z": sz,         "half_w": 0.0032, "half_t": 0.006},
-            {"y": 0.174, "x": 0.097, "z": sz + 0.014, "half_w": 0.0028, "half_t": 0.005},
-        ], mat_name="Skin", smooth=True, subdivisions=1, cross_points=6)
-        # Subtle lower eyelid rim
-        pb.add_ribbon([
-            {"y": 0.168, "x": 0.096, "z": sz - 0.012, "half_w": 0.002, "half_t": 0.004},
-            {"y": 0.166, "x": 0.103, "z": sz,         "half_w": 0.002, "half_t": 0.0045},
-            {"y": 0.168, "x": 0.096, "z": sz + 0.012, "half_w": 0.002, "half_t": 0.004},
-        ], mat_name="Skin", smooth=True, subdivisions=1, cross_points=6)
-
-    # Slim natural curved eyebrows (Brow)
-    for side in (-1.0, 1.0):
-        pb.add_ribbon([
-            {"y": 0.189, "x": 0.107, "z": side * 0.014, "half_w": 0.0032, "half_t": 0.004},
-            {"y": 0.193, "x": 0.106, "z": side * 0.032, "half_w": 0.0038, "half_t": 0.0045},
-            {"y": 0.190, "x": 0.096, "z": side * 0.049, "half_w": 0.0025, "half_t": 0.0035},
-        ], mat_name="Brow", smooth=True, subdivisions=1, cross_points=6)
-
     # Compact realistic ears (~0.055m tall) hugging the skull
     for sz in (-0.082, 0.082):
         side = 1.0 if sz > 0 else -1.0
@@ -1094,30 +1044,78 @@ def build_head() -> PartBuilder:
             rot_deg=(0.0, 90.0, 0.0), smooth=True,
         )
 
-    # Thin natural cloth headband (Sash) sitting flush on the brow
+    # Thin natural cloth headband (Sash) sitting slightly higher on upper forehead
+    # so the 6 painted Shaolin incense dots remain cleanly visible beneath it
     hb_ctrl = [
-        {"y": 0.200, "rx": 0.108, "rz": 0.087, "x_off":  0.002},
-        {"y": 0.214, "rx": 0.110, "rz": 0.089, "x_off":  0.000},
-        {"y": 0.228, "rx": 0.105, "rz": 0.085, "x_off": -0.002},
+        {"y": 0.218, "rx": 0.106, "rz": 0.086, "x_off":  0.000},
+        {"y": 0.231, "rx": 0.106, "rz": 0.086, "x_off": -0.002},
+        {"y": 0.244, "rx": 0.097, "rz": 0.079, "x_off": -0.004},
     ]
     pb.add_loft(hb_ctrl, sides=20, mat_name="Sash", smooth=True, cap_smooth=False)
 
     # Slim realistic rear headband knot & tails trailing -X
     pb.add_box(
         (0.016, 0.020, 0.026), "Sash",
-        offset=(-0.108, 0.212, 0.0), smooth=True, bevel=0.004,
+        offset=(-0.105, 0.230, 0.0), smooth=True, bevel=0.004,
     )
     pb.add_ribbon([
-        {"y": 0.212, "x": -0.110, "z": 0.008, "half_w": 0.011, "half_t": 0.004},
-        {"y": 0.184, "x": -0.156, "z": 0.022, "half_w": 0.013, "half_t": 0.004},
-        {"y": 0.140, "x": -0.194, "z": 0.032, "half_w": 0.010, "half_t": 0.003},
+        {"y": 0.230, "x": -0.107, "z": 0.008, "half_w": 0.011, "half_t": 0.004},
+        {"y": 0.200, "x": -0.154, "z": 0.022, "half_w": 0.013, "half_t": 0.004},
+        {"y": 0.156, "x": -0.192, "z": 0.032, "half_w": 0.010, "half_t": 0.003},
     ], mat_name="Sash", smooth=True, subdivisions=1, cross_points=6)
     pb.add_ribbon([
-        {"y": 0.208, "x": -0.110, "z": -0.008, "half_w": 0.010, "half_t": 0.004},
-        {"y": 0.174, "x": -0.148, "z": -0.020, "half_w": 0.012, "half_t": 0.0035},
-        {"y": 0.125, "x": -0.180, "z": -0.028, "half_w": 0.009, "half_t": 0.003},
+        {"y": 0.226, "x": -0.107, "z": -0.008, "half_w": 0.010, "half_t": 0.004},
+        {"y": 0.190, "x": -0.146, "z": -0.020, "half_w": 0.012, "half_t": 0.0035},
+        {"y": 0.141, "x": -0.178, "z": -0.028, "half_w": 0.009, "half_t": 0.003},
     ], mat_name="Sash", smooth=True, subdivisions=1, cross_points=6)
     return pb
+
+
+def assign_face_material_and_uvs(head_obj: bpy.types.Object) -> int:
+    """
+    Assign the dedicated 'Face' material slot to front-facing Skin polygons on HeadMesh
+    and write exact front-planar UV coordinates aligned to PS1Materials._fill_face().
+
+    Coordinate mapping (Blender Z-up -> Godot Y-up):
+      gx, gy, gz = bx, bz, -by
+      nx, ny, nz = bnx, bnz, -bny
+
+    Planar UV (pre-glTF Y-flip, since glTF exporter sets v_gltf = 1.0 - v_blender):
+      u         = clamp(0.5 + gz / 0.170, 0.02, 0.98)
+      v_blender = clamp((gy - 0.052) / 0.210, 0.02, 0.98)
+      -> after glTF export: v_godot = 0.0 at forehead top (gy=0.262), 1.0 at chin (gy=0.052).
+    """
+    mesh = head_obj.data
+    face_mat = get_material("Face")
+    mat_names = [m.name if m else "" for m in mesh.materials]
+    if "Face" in mat_names:
+        face_slot = mat_names.index("Face")
+    else:
+        mesh.materials.append(face_mat)
+        face_slot = len(mesh.materials) - 1
+
+    uv_layer = mesh.uv_layers.get("UVMap")
+    if uv_layer is None:
+        uv_layer = mesh.uv_layers.new(name="UVMap")
+
+    assigned_count = 0
+    for poly in mesh.polygons:
+        cur_mat = mesh.materials[poly.material_index].name if poly.material_index < len(mesh.materials) and mesh.materials[poly.material_index] else ""
+        if cur_mat != "Skin":
+            continue
+        # Convert polygon normal & center from Blender (bx, by, bz) to Godot (gx, gy, gz)
+        nx = poly.normal.x
+        cgx, cgy, cgz = poly.center.x, poly.center.z, -poly.center.y
+        if nx > 0.28 and 0.052 <= cgy <= 0.260 and abs(cgz) < 0.088:
+            poly.material_index = face_slot
+            assigned_count += 1
+            for li in poly.loop_indices:
+                v = mesh.vertices[mesh.loops[li].vertex_index].co
+                gy, gz = v.z, -v.y
+                u = max(0.02, min(0.98, 0.5 + gz / 0.170))
+                v_blender = max(0.02, min(0.98, (gy - 0.052) / 0.210))
+                uv_layer.data[li].uv = (u, v_blender)
+    return assigned_count
 
 
 def build_left_upper_arm() -> PartBuilder:
@@ -1338,7 +1336,12 @@ def build_monk_parts() -> list:
         right_thigh,
         right_shin,
     ]
-    return [p.build_object() for p in parts]
+    objs = [p.build_object() for p in parts]
+    for obj in objs:
+        if obj.name == "HeadMesh":
+            face_polys = assign_face_material_and_uvs(obj)
+            print(f"  HeadMesh: assigned {face_polys} front-planar polygons to 'Face' material slot")
+    return objs
 
 
 # ---------------------------------------------------------------------------

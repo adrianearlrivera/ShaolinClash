@@ -1343,6 +1343,7 @@ func _build_visual_rig() -> void:
 			"Bead": PS1Materials.make_ps1_material(Color(0.36, 0.20, 0.10), "wood", Vector2(1.5, 1.5)),
 			"Eye": eye_mat,
 			"Brow": brow_mat,
+			"Face": PS1Materials.make_ps1_material(Color.WHITE, "face", Vector2.ONE),
 		}
 
 	_visual_root = Node3D.new()
@@ -1937,21 +1938,21 @@ func _process(delta: float) -> void:
 
 	match _state:
 		State.IDLE:
-			# Relaxed, grounded martial arts guard with organic breathing & elbow phase lag
-			var breathe: float = sin(_anim_time * 3.2)
-			var elb_lag: float = sin(_anim_time * 3.2 - 0.55)
-			var wrist_sway: float = sin(_anim_time * 1.6 - 0.25)
-			hips_pos.y = 0.76 + breathe * 0.024
-			torso_rot = Vector3(wrist_sway * 0.02, -0.24 + wrist_sway * 0.025, -0.07 + breathe * 0.025)
-			head_rot = Vector3(0.0, 0.20 - wrist_sway * 0.02, 0.06 - breathe * 0.012)
-			l_arm_rot = Vector3(-0.14 + breathe * 0.018, -0.06 + wrist_sway * 0.03, 0.34 + breathe * 0.055)
-			l_elb_rot = Vector3(0.0, -0.14 - elb_lag * 0.04, 1.08 - elb_lag * 0.085)
-			r_arm_rot = Vector3(0.16 - breathe * 0.018, 0.08 - wrist_sway * 0.03, 0.52 - breathe * 0.055)
-			r_elb_rot = Vector3(0.0, 0.16 + elb_lag * 0.04, 1.16 + elb_lag * 0.085)
-			l_leg_rot = Vector3(0.10, 0.0, -0.38)
-			l_knee_rot = Vector3(0.0, 0.0, -0.48)
-			r_leg_rot = Vector3(-0.10, 0.0, 0.42)
-			r_knee_rot = Vector3(0.0, 0.0, -0.52)
+			# Lively, athletic martial arts guard rhythm with boxing/kung-fu weave & elbow phase lag
+			var bounce: float = sin(_anim_time * 4.2)
+			var weave: float = sin(_anim_time * 2.1)
+			var elb_lag: float = sin(_anim_time * 4.2 - 0.65)
+			hips_pos.y = 0.75 + bounce * 0.045
+			torso_rot = Vector3(weave * 0.035, -0.22 + weave * 0.12, -0.07 + bounce * 0.04)
+			head_rot = Vector3(0.0, 0.20 - weave * 0.08, 0.06 - bounce * 0.025)
+			l_arm_rot = Vector3(-0.18 + weave * 0.14, -0.10 + weave * 0.16, 0.42 + bounce * 0.22)
+			l_elb_rot = Vector3(0.0, -0.18 - elb_lag * 0.14, 1.02 - elb_lag * 0.28)
+			r_arm_rot = Vector3(0.20 - weave * 0.14, 0.12 - weave * 0.16, 0.58 - bounce * 0.22)
+			r_elb_rot = Vector3(0.0, 0.20 + elb_lag * 0.14, 1.12 + elb_lag * 0.28)
+			l_leg_rot = Vector3(0.10, 0.0, -0.38 - bounce * 0.04)
+			l_knee_rot = Vector3(0.0, 0.0, -0.48 - bounce * 0.07)
+			r_leg_rot = Vector3(-0.10, 0.0, 0.42 + bounce * 0.04)
+			r_knee_rot = Vector3(0.0, 0.0, -0.52 - bounce * 0.07)
 
 		State.INTRO:
 			# Classic Shaolin salute: fist-into-open-palm bow
@@ -2000,47 +2001,47 @@ func _process(delta: float) -> void:
 			var s_lag: float = sin(_walk_cycle - 0.48)
 
 			if absf(lat_spd) > absf(fwd_spd) * 1.15:
-				# Left / Right Strafe: compact athletic half-guard with responsive elbow follow-through
+				# Left / Right Strafe: big, readable martial-arts guard pump & lively forearm weave
 				var side_sign: float = 1.0 if lat_spd > 0.0 else -1.0
 				hips_pos.y = 0.75 + absf(s) * 0.05 * stride_amp
 				hips_rot = Vector3(0.11 * side_sign * stride_amp, -0.20 * side_sign, 0.0)
-				torso_rot = Vector3(-0.09 * side_sign * stride_amp, 0.16 * side_sign, -0.09)
-				head_rot = Vector3(0.0, 0.05, 0.07)
-				l_arm_rot = Vector3(-0.18 - s * 0.04 * stride_amp, -0.10, 0.42 + s * 0.16 * stride_amp)
-				l_elb_rot = Vector3(0.0, -0.16 - s_lag * 0.06 * stride_amp, 1.08 + s_lag * 0.18 * stride_amp)
-				r_arm_rot = Vector3(0.20 + s * 0.04 * stride_amp, 0.12, 0.56 - s * 0.16 * stride_amp)
-				r_elb_rot = Vector3(0.0, 0.18 + s_lag * 0.06 * stride_amp, 1.14 - s_lag * 0.18 * stride_amp)
+				torso_rot = Vector3(-0.09 * side_sign * stride_amp, 0.18 * side_sign + s * 0.14 * stride_amp, -0.09)
+				head_rot = Vector3(0.0, 0.05 - s * 0.06 * stride_amp, 0.07)
+				l_arm_rot = Vector3(-0.18 - s * 0.12 * stride_amp, -0.10 + s_lag * 0.14 * stride_amp, 0.42 + s * 0.34 * stride_amp)
+				l_elb_rot = Vector3(0.0, -0.16 - s_lag * 0.14 * stride_amp, 1.06 + s_lag * 0.36 * stride_amp)
+				r_arm_rot = Vector3(0.20 + s * 0.12 * stride_amp, 0.12 - s_lag * 0.14 * stride_amp, 0.56 - s * 0.34 * stride_amp)
+				r_elb_rot = Vector3(0.0, 0.18 + s_lag * 0.14 * stride_amp, 1.14 - s_lag * 0.36 * stride_amp)
 				l_leg_rot = Vector3(s * 0.48 * side_sign * stride_amp, 0.0, -0.28)
 				l_knee_rot = Vector3(0.0, 0.0, -0.45 - maxf(0.0, s) * 0.28 * stride_amp)
 				r_leg_rot = Vector3(-s * 0.48 * side_sign * stride_amp, 0.0, 0.30)
 				r_knee_rot = Vector3(0.0, 0.0, -0.45 - maxf(0.0, -s) * 0.28 * stride_amp)
 			elif fwd_spd < -0.5:
-				# Backstep: compact cautious half-guard with live bounce & phase-lagged elbows
-				hips_pos.y = 0.78 + absf(s) * 0.038 * stride_amp
-				torso_rot = Vector3(0.0, -0.16 + s * 0.05 * stride_amp, 0.10)
-				head_rot = Vector3(0.0, 0.12, -0.07)
-				l_arm_rot = Vector3(-0.16, -0.10 + s * 0.05 * stride_amp, 0.48 + s * 0.16 * stride_amp)
-				l_elb_rot = Vector3(0.0, -0.18, 1.14 + s_lag * 0.18 * stride_amp)
-				r_arm_rot = Vector3(0.18, 0.12 - s * 0.05 * stride_amp, 0.62 - s * 0.16 * stride_amp)
-				r_elb_rot = Vector3(0.0, 0.18, 1.20 - s_lag * 0.18 * stride_amp)
+				# Backstep: energetic martial-arts guard pump & lively forearm weave
+				hips_pos.y = 0.78 + absf(s) * 0.042 * stride_amp
+				torso_rot = Vector3(0.0, -0.16 + s * 0.16 * stride_amp, 0.10)
+				head_rot = Vector3(0.0, 0.12 - s * 0.08 * stride_amp, -0.07)
+				l_arm_rot = Vector3(-0.18 - s * 0.12 * stride_amp, -0.10 + s_lag * 0.14 * stride_amp, 0.48 + s * 0.34 * stride_amp)
+				l_elb_rot = Vector3(0.0, -0.18 - s_lag * 0.14 * stride_amp, 1.12 + s_lag * 0.36 * stride_amp)
+				r_arm_rot = Vector3(0.20 + s * 0.12 * stride_amp, 0.12 - s_lag * 0.14 * stride_amp, 0.62 - s * 0.34 * stride_amp)
+				r_elb_rot = Vector3(0.0, 0.18 + s_lag * 0.14 * stride_amp, 1.18 - s_lag * 0.36 * stride_amp)
 				l_leg_rot = Vector3(0.0, 0.0, -s * 0.46 * stride_amp)
 				l_knee_rot = Vector3(0.0, 0.0, -maxf(0.18, s * 0.56 * stride_amp))
 				r_leg_rot = Vector3(0.0, 0.0, s * 0.46 * stride_amp)
 				r_knee_rot = Vector3(0.0, 0.0, -maxf(0.18, -s * 0.56 * stride_amp))
 			else:
-				# Forward Walk / Athletic Run: velocity-scaled stride & forward torso lean
+				# Forward Walk / Athletic Run: big counter-phase arm swing, elbow pump & shoulder twist
 				var run_lean: float = maxf(0.0, stride_amp - 1.0) * 0.24
-				hips_pos.y = 0.78 + absf(s) * 0.052 * stride_amp
-				torso_rot = Vector3(s * 0.025 * stride_amp, -0.16 + s * 0.09 * stride_amp, -0.16 - run_lean)
-				head_rot = Vector3(0.0, 0.14 - s * 0.05 * stride_amp, 0.11 + run_lean * 0.5)
+				hips_pos.y = 0.78 + absf(s) * 0.055 * stride_amp
+				torso_rot = Vector3(s * 0.04 * stride_amp, -0.12 + s * 0.26 * stride_amp, -0.16 - run_lean)
+				head_rot = Vector3(0.0, 0.12 - s * 0.14 * stride_amp, 0.11 + run_lean * 0.5)
 				var l_swing: float = -s * stride_amp
 				var r_swing: float = s * stride_amp
-				var l_elb_bend: float = lerpf(0.55, 1.05, clampf(0.5 - s_lag * 0.5, 0.0, 1.0))
-				var r_elb_bend: float = lerpf(0.55, 1.05, clampf(0.5 + s_lag * 0.5, 0.0, 1.0))
-				l_arm_rot = Vector3(-0.14 + l_swing * 0.04, -0.05 + l_swing * 0.08, 0.24 + l_swing * 0.42)
-				l_elb_rot = Vector3(0.0, -0.12 - l_swing * 0.06, l_elb_bend)
-				r_arm_rot = Vector3(0.16 - r_swing * 0.04, 0.06 - r_swing * 0.08, 0.34 + r_swing * 0.42)
-				r_elb_rot = Vector3(0.0, 0.14 + r_swing * 0.06, r_elb_bend)
+				var l_elb_bend: float = lerpf(0.22, 1.38, clampf(0.5 - s_lag * 0.5, 0.0, 1.0))
+				var r_elb_bend: float = lerpf(0.22, 1.38, clampf(0.5 + s_lag * 0.5, 0.0, 1.0))
+				l_arm_rot = Vector3(-0.14 + l_swing * 0.08, -0.06 + l_swing * 0.14, 0.14 + l_swing * 0.78)
+				l_elb_rot = Vector3(0.0, -0.12 - l_swing * 0.12, l_elb_bend)
+				r_arm_rot = Vector3(0.16 - r_swing * 0.08, 0.06 - r_swing * 0.14, 0.18 + r_swing * 0.78)
+				r_elb_rot = Vector3(0.0, 0.14 + r_swing * 0.12, r_elb_bend)
 				l_leg_rot = Vector3(0.0, 0.0, s * 0.62 * stride_amp)
 				l_knee_rot = Vector3(0.0, 0.0, -maxf(0.12, -s * 0.64 * stride_amp))
 				r_leg_rot = Vector3(0.0, 0.0, -s * 0.62 * stride_amp)
@@ -2116,30 +2117,48 @@ func _process(delta: float) -> void:
 			r_leg_rot = Vector3(0.0, 0.0, 0.42)
 			r_knee_rot = Vector3(0.0, 0.0, -0.50)
 
-		State.LIGHT_1: # Fast Lead Snap Jab (shoulder leads, elbow whips open, off-hand chambers)
+		State.LIGHT_1: # Explosive Lead Snap Jab (windup → full whip extension, crisp hikite chamber)
 			var p: float = clampf(_state_time / 0.27, 0.0, 1.0)
-			var ext: float = sin(p * PI)
-			var elb_snap: float = sin(clampf((p - 0.08) / 0.88, 0.0, 1.0) * PI)
-			hips_pos.y = 0.78
-			torso_rot = Vector3(0.0, 0.42 * ext, -0.18 * ext)
-			r_arm_rot = Vector3(0.10 * (1.0 - ext), 0.10 * (1.0 - ext), lerpf(0.52, 1.62, ext))
-			r_elb_rot = Vector3(0.0, lerpf(0.16, 0.0, elb_snap), lerpf(1.16, 0.08, elb_snap))
-			# Hikite chamber: non-striking arm pulls cleanly back to ribs/cheek
-			l_arm_rot = Vector3(-0.18, -0.12, lerpf(0.34, -0.34, ext))
-			l_elb_rot = Vector3(0.0, -0.18, lerpf(1.08, 1.54, ext))
+			if p < 0.22:
+				var w: float = p / 0.22
+				hips_pos.y = 0.77
+				torso_rot = Vector3(0.0, -0.34 * w, 0.10 * w)
+				r_arm_rot = Vector3(0.18, 0.14, lerpf(0.58, -0.55, w))
+				r_elb_rot = Vector3(0.0, 0.18, lerpf(1.12, 1.58, w))
+				l_arm_rot = Vector3(-0.18, -0.10, lerpf(0.42, 0.68, w))
+				l_elb_rot = Vector3(0.0, -0.18, lerpf(1.02, 1.18, w))
+			else:
+				var ext: float = sin(clampf((p - 0.22) / 0.78, 0.0, 1.0) * PI)
+				var elb_snap: float = sin(clampf((p - 0.28) / 0.70, 0.0, 1.0) * PI)
+				hips_pos.y = 0.78
+				torso_rot = Vector3(0.0, 0.58 * ext, -0.22 * ext)
+				r_arm_rot = Vector3(0.10 * (1.0 - ext), 0.10 * (1.0 - ext), lerpf(0.58, 1.75, ext))
+				r_elb_rot = Vector3(0.0, lerpf(0.16, 0.0, elb_snap), lerpf(1.12, 0.04, elb_snap))
+				# Crisp hikite chamber: off-hand snaps hard back to hip
+				l_arm_rot = Vector3(-0.20, -0.14, lerpf(0.42, -0.58, ext))
+				l_elb_rot = Vector3(0.0, -0.18, lerpf(1.02, 1.62, ext))
 			blend = 30.0
 
-		State.LIGHT_2: # Cross Punch / Snap Backfist (shoulder drives, elbow snaps slightly after)
+		State.LIGHT_2: # Explosive Cross Punch (big coil → full whip extension, crisp hikite chamber)
 			var p: float = clampf(_state_time / 0.31, 0.0, 1.0)
-			var ext: float = sin(p * PI)
-			var elb_snap: float = sin(clampf((p - 0.09) / 0.87, 0.0, 1.0) * PI)
-			hips_pos.y = 0.76
-			torso_rot = Vector3(0.0, -0.52 * ext, -0.22 * ext)
-			l_arm_rot = Vector3(-0.10 * (1.0 - ext), -0.10 * (1.0 - ext), lerpf(0.34, 1.68, ext))
-			l_elb_rot = Vector3(0.0, lerpf(-0.14, 0.0, elb_snap), lerpf(1.08, 0.06, elb_snap))
-			# Hikite chamber on right arm
-			r_arm_rot = Vector3(0.18, 0.14, lerpf(0.52, -0.44, ext))
-			r_elb_rot = Vector3(0.0, 0.18, lerpf(1.16, 1.56, ext))
+			if p < 0.24:
+				var w: float = p / 0.24
+				hips_pos.y = 0.76
+				torso_rot = Vector3(0.0, 0.42 * w, 0.12 * w)
+				l_arm_rot = Vector3(-0.18, -0.14, lerpf(0.42, -0.62, w))
+				l_elb_rot = Vector3(0.0, -0.18, lerpf(1.02, 1.60, w))
+				r_arm_rot = Vector3(0.18, 0.10, lerpf(0.58, 0.76, w))
+				r_elb_rot = Vector3(0.0, 0.18, lerpf(1.12, 1.18, w))
+			else:
+				var ext: float = sin(clampf((p - 0.24) / 0.76, 0.0, 1.0) * PI)
+				var elb_snap: float = sin(clampf((p - 0.30) / 0.68, 0.0, 1.0) * PI)
+				hips_pos.y = 0.76
+				torso_rot = Vector3(0.0, -0.68 * ext, -0.26 * ext)
+				l_arm_rot = Vector3(-0.10 * (1.0 - ext), -0.10 * (1.0 - ext), lerpf(0.42, 1.75, ext))
+				l_elb_rot = Vector3(0.0, lerpf(-0.14, 0.0, elb_snap), lerpf(1.02, 0.04, elb_snap))
+				# Crisp hikite chamber on right arm
+				r_arm_rot = Vector3(0.20, 0.14, lerpf(0.58, -0.58, ext))
+				r_elb_rot = Vector3(0.0, 0.18, lerpf(1.12, 1.62, ext))
 			blend = 30.0
 
 		State.LIGHT_3: # High Spinning Roundhouse Kick (organic counter-balance arms)
@@ -2177,17 +2196,17 @@ func _process(delta: float) -> void:
 			snap_hips_rot = true
 			blend = 28.0
 
-		State.UPPERCUT: # Rising Shaolin Dragon Uppercut (coil → whip drive → recover)
+		State.UPPERCUT: # Rising Shaolin Dragon Uppercut (deep coil → explosive whip drive → recover)
 			var p: float = clampf(_state_time / 0.52, 0.0, 1.0)
 			show_charge = true
 			if p < 0.28:
 				var w: float = p / 0.28
-				hips_pos.y = lerpf(0.78, 0.56, w)
-				torso_rot = Vector3(0.0, -0.42 * w, -0.30 * w)
-				r_arm_rot = Vector3(0.22, 0.12, lerpf(0.52, -0.58, w))
-				r_elb_rot = Vector3(0.0, 0.14, lerpf(1.16, 1.62, w))
-				l_arm_rot = Vector3(-0.22, -0.14, lerpf(0.34, 0.62, w))
-				l_elb_rot = Vector3(0.0, -0.20, lerpf(1.08, 1.38, w))
+				hips_pos.y = lerpf(0.78, 0.54, w)
+				torso_rot = Vector3(0.0, -0.62 * w, -0.34 * w)
+				r_arm_rot = Vector3(0.24, 0.14, lerpf(0.58, -0.82, w))
+				r_elb_rot = Vector3(0.0, 0.14, lerpf(1.12, 1.62, w))
+				l_arm_rot = Vector3(-0.22, -0.14, lerpf(0.42, 0.72, w))
+				l_elb_rot = Vector3(0.0, -0.20, lerpf(1.02, 1.38, w))
 				l_leg_rot = Vector3(0.0, 0.0, -0.58 * w)
 				l_knee_rot = Vector3(0.0, 0.0, -0.92 * w)
 				r_leg_rot = Vector3(0.0, 0.0, 0.48 * w)
@@ -2199,12 +2218,12 @@ func _process(delta: float) -> void:
 				var drive: float = t * recover
 				var elb_drive: float = elb_t * recover
 				hips_pos.y = 0.88 + 0.16 * drive
-				torso_rot = Vector3(0.0, 0.55 * drive, 0.18 * drive)
-				r_arm_rot = Vector3(0.12 * (1.0 - recover), 0.08 * (1.0 - recover), lerpf(-0.58, 2.78, t) * recover + 0.54 * (1.0 - recover))
-				r_elb_rot = Vector3(0.0, 0.10 * (1.0 - recover), lerpf(1.62, 0.18, elb_drive))
-				# Hikite chamber on non-striking left arm
-				l_arm_rot = Vector3(-0.20, -0.12, lerpf(0.62, -0.32, drive))
-				l_elb_rot = Vector3(0.0, -0.18, lerpf(1.38, 1.54, drive))
+				torso_rot = Vector3(0.0, 0.68 * drive, 0.22 * drive)
+				r_arm_rot = Vector3(0.12 * (1.0 - recover), 0.08 * (1.0 - recover), lerpf(-0.82, 2.84, t) * recover + 0.58 * (1.0 - recover))
+				r_elb_rot = Vector3(0.0, 0.10 * (1.0 - recover), lerpf(1.62, 0.06, elb_drive))
+				# Crisp hikite chamber on non-striking left arm
+				l_arm_rot = Vector3(-0.20, -0.14, lerpf(0.72, -0.58, drive))
+				l_elb_rot = Vector3(0.0, -0.18, lerpf(1.38, 1.62, drive))
 				r_leg_rot = Vector3(0.0, 0.0, 1.15 * drive)
 				r_knee_rot = Vector3(0.0, 0.0, -1.62 * drive)
 				l_leg_rot = Vector3(0.0, 0.0, -0.18)
@@ -2283,15 +2302,15 @@ func _process(delta: float) -> void:
 						l_arm_rot = Vector3(-0.10 * (1.0 - rec), lerpf(-0.42, 0.82, t) * rec, lerpf(1.18, 1.18, t) * rec + 0.36 * (1.0 - rec))
 						l_elb_rot = Vector3(0.0, -0.10 * (1.0 - rec), lerpf(0.72, 0.42, elb_cleave))
 				_:
-					# Iron Fist Double Chi Palm Thrust (coil to hips → phase-delayed snap!)
+					# Iron Fist Double Chi Palm Thrust (deep hip coil → explosive whip extension!)
 					if p < 0.35:
 						var w: float = p / 0.35
 						hips_pos.y = 0.72
-						torso_rot = Vector3(0.0, 0.0, 0.30 * w)
-						l_arm_rot = Vector3(-0.22, -0.14, lerpf(0.34, -0.52, w))
-						l_elb_rot = Vector3(0.0, -0.18, lerpf(1.08, 1.56, w))
-						r_arm_rot = Vector3(0.22, 0.14, lerpf(0.52, -0.52, w))
-						r_elb_rot = Vector3(0.0, 0.18, lerpf(1.16, 1.56, w))
+						torso_rot = Vector3(0.0, -0.22 * w, 0.34 * w)
+						l_arm_rot = Vector3(-0.22, -0.14, lerpf(0.42, -0.82, w))
+						l_elb_rot = Vector3(0.0, -0.18, lerpf(1.02, 1.62, w))
+						r_arm_rot = Vector3(0.22, 0.14, lerpf(0.58, -0.82, w))
+						r_elb_rot = Vector3(0.0, 0.18, lerpf(1.12, 1.62, w))
 					else:
 						var t: float = clampf((p - 0.35) / 0.25, 0.0, 1.0)
 						var elb_t: float = clampf((p - 0.40) / 0.25, 0.0, 1.0)
@@ -2299,34 +2318,34 @@ func _process(delta: float) -> void:
 						var thrust: float = t * recover
 						var elb_thrust: float = elb_t * recover
 						hips_pos.y = 0.78
-						torso_rot = Vector3(0.0, 0.0, -0.34 * thrust)
-						l_arm_rot = Vector3(-0.14, -0.06, lerpf(-0.52, 1.62, t) * recover + 0.36 * (1.0 - recover))
-						l_elb_rot = Vector3(0.0, -0.10 * (1.0 - recover), lerpf(1.56, 0.08, elb_thrust))
-						r_arm_rot = Vector3(0.14, 0.06, lerpf(-0.52, 1.62, t) * recover + 0.52 * (1.0 - recover))
-						r_elb_rot = Vector3(0.0, 0.10 * (1.0 - recover), lerpf(1.56, 0.08, elb_thrust))
+						torso_rot = Vector3(0.0, 0.22 * thrust, -0.38 * thrust)
+						l_arm_rot = Vector3(-0.14, -0.06, lerpf(-0.82, 1.75, t) * recover + 0.42 * (1.0 - recover))
+						l_elb_rot = Vector3(0.0, -0.10 * (1.0 - recover), lerpf(1.62, 0.04, elb_thrust))
+						r_arm_rot = Vector3(0.14, 0.06, lerpf(-0.82, 1.75, t) * recover + 0.58 * (1.0 - recover))
+						r_elb_rot = Vector3(0.0, 0.10 * (1.0 - recover), lerpf(1.62, 0.04, elb_thrust))
 			blend = 26.0
 
-		State.SPECIAL: # Dragon/Tiger Chi Wave (hip coil → whip extension → recoil)
+		State.SPECIAL: # Dragon/Tiger Chi Wave (deep hip coil → explosive whip extension → recoil)
 			var p: float = clampf(_state_time / 0.54, 0.0, 1.0)
 			show_charge = true
 			if p < 0.40:
 				var w: float = p / 0.40
 				hips_pos.y = 0.74
-				torso_rot = Vector3(0.0, -0.25 * w, 0.24 * w)
-				l_arm_rot = Vector3(-0.18, -0.16, lerpf(0.34, -0.46, w))
-				l_elb_rot = Vector3(0.0, -0.22, lerpf(1.08, 1.62, w))
-				r_arm_rot = Vector3(0.18, 0.16, lerpf(0.52, -0.46, w))
-				r_elb_rot = Vector3(0.0, 0.22, lerpf(1.16, 1.62, w))
+				torso_rot = Vector3(0.0, -0.68 * w, 0.28 * w)
+				l_arm_rot = Vector3(-0.18, -0.16, lerpf(0.42, -0.90, w))
+				l_elb_rot = Vector3(0.0, -0.22, lerpf(1.02, 1.62, w))
+				r_arm_rot = Vector3(0.18, 0.16, lerpf(0.58, -0.90, w))
+				r_elb_rot = Vector3(0.0, 0.22, lerpf(1.12, 1.62, w))
 			else:
 				var r: float = clampf((p - 0.40) / 0.20, 0.0, 1.0)
 				var elb_r: float = clampf((p - 0.45) / 0.20, 0.0, 1.0)
 				var recoil: float = clampf((p - 0.72) / 0.28, 0.0, 1.0)
 				hips_pos.y = 0.80
-				torso_rot = Vector3(0.0, 0.0, -0.30 * (1.0 - (p - 0.40) * 0.8))
-				l_arm_rot = Vector3(-0.12, -0.06, lerpf(-0.46, 1.62, r) - recoil * 0.24)
-				l_elb_rot = Vector3(0.0, -0.08 * recoil, lerpf(1.62, 0.08, elb_r) + recoil * 0.34)
-				r_arm_rot = Vector3(0.12, 0.06, lerpf(-0.46, 1.62, r) - recoil * 0.24)
-				r_elb_rot = Vector3(0.0, 0.08 * recoil, lerpf(1.62, 0.08, elb_r) + recoil * 0.34)
+				torso_rot = Vector3(0.0, 0.48 * (1.0 - recoil), -0.34 * (1.0 - (p - 0.40) * 0.8))
+				l_arm_rot = Vector3(-0.12, -0.06, lerpf(-0.90, 1.75, r) - recoil * 0.24)
+				l_elb_rot = Vector3(0.0, -0.08 * recoil, lerpf(1.62, 0.04, elb_r) + recoil * 0.34)
+				r_arm_rot = Vector3(0.12, 0.06, lerpf(-0.90, 1.75, r) - recoil * 0.24)
+				r_elb_rot = Vector3(0.0, 0.08 * recoil, lerpf(1.62, 0.04, elb_r) + recoil * 0.34)
 			blend = 24.0
 
 		State.HITSTUN:
@@ -2378,7 +2397,7 @@ func _process(delta: float) -> void:
 		hips_rot.z += _move_lean.y
 
 	var w: float = 1.0 - exp(-blend * delta)
-	var w_elb: float = 1.0 - exp(-(blend * 0.82) * delta)
+	var w_elb: float = 1.0 - exp(-(blend * 0.75) * delta)
 	_hips.position = _hips.position.lerp(hips_pos, w)
 	if snap_hips_rot:
 		_hips.rotation = hips_rot
