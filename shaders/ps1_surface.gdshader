@@ -13,20 +13,6 @@ uniform float metallic_value : hint_range(0.0, 1.0) = 0.0;
 uniform float rim_strength : hint_range(0.0, 2.0) = 0.22;
 uniform vec3 rim_color : source_color = vec3(1.0, 0.84, 0.62);
 
-void vertex() {
-	if (jitter_resolution > 0.0) {
-		vec4 clip_pos = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-		if (clip_pos.w > 0.0001) {
-			float aspect = VIEWPORT_SIZE.y / max(VIEWPORT_SIZE.x, 1.0);
-			vec2 grid = vec2(jitter_resolution, max(jitter_resolution * aspect, 1.0));
-			vec2 ndc = clip_pos.xy / clip_pos.w;
-			ndc = floor(ndc * grid + 0.5) / grid;
-			clip_pos.xy = ndc * clip_pos.w;
-		}
-		POSITION = clip_pos;
-	}
-}
-
 void fragment() {
 	vec4 base = albedo_color;
 	if (use_texture) {
