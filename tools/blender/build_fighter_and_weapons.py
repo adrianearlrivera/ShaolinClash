@@ -1122,71 +1122,115 @@ def build_head() -> PartBuilder:
 
 def build_left_upper_arm() -> PartBuilder:
     pb = PartBuilder("LeftUpperArmMesh")
-    # Lean athletic upper arm (r ~0.052-0.062m) with tailored kung-fu sleeve & narrow rolled cuff
-    # Slight +Z offset at deltoid bridges seamlessly into torso shoulder at z=-0.235
+    # Relaxed, anatomically contoured upper arm with tailored kung-fu sleeve,
+    # rounded deltoid shoulder dome bridging into the torso socket (y up to +0.075),
+    # and a rounded lower elbow condyle cap (y down to -0.285) so bends up to 135 deg
+    # never expose a flat cut or seam gap.
+    def sleeve_drape(gx, gy, gz, angle, r_idx):
+        # Soft cloth drape folds over bicep/tricep & gentle gather above the cuff
+        t = max(0.0, min(1.0, (0.015 - gy) / 0.255))
+        env = math.sin(t * math.pi)
+        fold = math.cos(angle * 5.0 + 0.4) * 0.0022 * env + math.sin(angle * 7.0 - gy * 16.0) * 0.0011 * env
+        return (gx + math.cos(angle) * fold, gy, gz + math.sin(angle) * fold)
+
     ctrl = [
-        {"y": -0.285, "rx": 0.048, "rz": 0.045, "x_off":  0.000, "z_off": 0.000, "mat": "RobeDark"},
-        {"y": -0.264, "rx": 0.060, "rz": 0.056, "x_off":  0.002, "z_off": 0.000, "mat": "RobeDark"},  # narrow rolled cuff
-        {"y": -0.234, "rx": 0.056, "rz": 0.053, "x_off":  0.002, "z_off": 0.000, "mat": "RobeDark"},
-        {"y": -0.145, "rx": 0.060, "rz": 0.056, "x_off":  0.006, "z_off": 0.002, "mat": "Robe"},      # lean sleeve
-        {"y": -0.045, "rx": 0.064, "rz": 0.060, "x_off":  0.004, "z_off": 0.006, "mat": "Robe"},
-        {"y":  0.018, "rx": 0.072, "rz": 0.068, "x_off":  0.002, "z_off": 0.016, "mat": "Robe"},      # deltoid cap
-        {"y":  0.056, "rx": 0.046, "rz": 0.048, "x_off":  0.000, "z_off": 0.024, "mat": "Robe"},
+        {"y": -0.285, "rx": 0.045, "rz": 0.043, "x_off":  0.000, "z_off": 0.000, "scale_x_pos": 1.00, "scale_x_neg": 1.00, "mat": "RobeDark"},  # tucked elbow joint entry
+        {"y": -0.264, "rx": 0.056, "rz": 0.053, "x_off":  0.002, "z_off": 0.000, "scale_x_pos": 1.02, "scale_x_neg": 0.98, "mat": "RobeDark"},  # soft rolled cuff fold
+        {"y": -0.236, "rx": 0.055, "rz": 0.052, "x_off":  0.002, "z_off": 0.000, "scale_x_pos": 1.03, "scale_x_neg": 0.97, "mat": "RobeDark"},  # cuff upper crease
+        {"y": -0.185, "rx": 0.059, "rz": 0.055, "x_off":  0.004, "z_off": 0.001, "scale_x_pos": 1.06, "scale_x_neg": 0.97, "mat": "Robe"},      # lower bicep taper
+        {"y": -0.125, "rx": 0.063, "rz": 0.058, "x_off":  0.006, "z_off": 0.003, "scale_x_pos": 1.08, "scale_x_neg": 0.98, "mat": "Robe"},      # relaxed bicep/tricep drape
+        {"y": -0.052, "rx": 0.066, "rz": 0.061, "x_off":  0.004, "z_off": 0.008, "scale_x_pos": 1.05, "scale_x_neg": 1.00, "mat": "Robe"},      # upper arm fullness
+        {"y":  0.012, "rx": 0.071, "rz": 0.067, "x_off":  0.002, "z_off": 0.018, "scale_x_pos": 1.02, "scale_x_neg": 1.00, "mat": "Robe"},      # deltoid peak
+        {"y":  0.048, "rx": 0.058, "rz": 0.056, "x_off":  0.000, "z_off": 0.026, "scale_x_pos": 1.00, "scale_x_neg": 1.00, "mat": "Robe"},      # deltoid curve inward
+        {"y":  0.075, "rx": 0.028, "rz": 0.030, "x_off": -0.001, "z_off": 0.032, "scale_x_pos": 1.00, "scale_x_neg": 1.00, "mat": "Robe"},      # rounded shoulder dome apex
     ]
-    pb.add_loft(subdivide_rings(ctrl, 1), sides=16, mat_name="Robe", smooth=True, cap_smooth=False)
+    pb.add_loft(
+        subdivide_rings(ctrl, 2),
+        sides=16,
+        mat_name="Robe",
+        smooth=True,
+        cap_smooth=True,
+        mod_fn=sleeve_drape,
+    )
+
+    # Rounded deltoid shoulder cap bridging seamlessly into the torso socket
+    pb.add_uv_sphere(
+        radius=0.067, segs=14, rings=8, mat_name="Robe",
+        offset=(0.001, 0.008, 0.022), scale=(1.04, 1.00, 1.02), smooth=True,
+    )
+
+    # Rounded lower elbow condyle cap so high elbow bends (up to 135 deg) stay seamless
+    pb.add_uv_sphere(
+        radius=0.045, segs=14, rings=8, mat_name="RobeDark",
+        offset=(0.000, -0.278, 0.000), scale=(1.02, 0.88, 0.96), smooth=True,
+    )
     return pb
 
 
 def build_left_forearm() -> PartBuilder:
     pb = PartBuilder("LeftForearmMesh")
 
-    # Lean tapered forearm (r ~0.044m down to 0.029m wrist)
-    fore_ctrl = [
-        {"y": -0.252, "rx": 0.030, "rz": 0.029, "x_off":  0.000},  # wrist
-        {"y": -0.185, "rx": 0.035, "rz": 0.033, "x_off":  0.001},
-        {"y": -0.115, "rx": 0.042, "rz": 0.039, "x_off":  0.003},
-        {"y": -0.042, "rx": 0.046, "rz": 0.043, "x_off":  0.003},
-        {"y":  0.018, "rx": 0.041, "rz": 0.039, "x_off": -0.002},
-    ]
-    pb.add_loft(subdivide_rings(fore_ctrl, 1), sides=14, mat_name="Skin", smooth=True)
+    # Rounded spherical elbow joint cap overlapping cleanly inside the upper arm's
+    # elbow pivot (y = 0.0) so the joint looks seamless when bent or straight
+    pb.add_uv_sphere(
+        radius=0.041, segs=14, rings=8, mat_name="Skin",
+        offset=(-0.001, -0.004, 0.000), scale=(0.98, 0.72, 0.92), smooth=True,
+    )
 
-    # Subtle cloth wrist wrap (Cream) + slim tie band (Sash)
-    pb.add_loft([
-        {"y": -0.246, "rx": 0.033, "rz": 0.032, "x_off": 0.000},
-        {"y": -0.172, "rx": 0.040, "rz": 0.037, "x_off": 0.002},
-    ], sides=14, mat_name="Cream", smooth=True, cap_smooth=False)
+    # Anatomically contoured forearm: broader brachioradialis near the elbow tapering
+    # smoothly to a distinctly oval wrist (wider front-to-back rx than side-to-side rz)
+    fore_ctrl = [
+        {"y": -0.252, "rx": 0.031, "rz": 0.022, "x_off":  0.000, "scale_x_pos": 1.00, "scale_x_neg": 1.00},  # oval wrist
+        {"y": -0.215, "rx": 0.033, "rz": 0.025, "x_off":  0.000, "scale_x_pos": 1.01, "scale_x_neg": 0.99},  # lower forearm taper
+        {"y": -0.165, "rx": 0.039, "rz": 0.031, "x_off":  0.001, "scale_x_pos": 1.03, "scale_x_neg": 0.98},  # mid forearm
+        {"y": -0.105, "rx": 0.045, "rz": 0.038, "x_off":  0.002, "scale_x_pos": 1.06, "scale_x_neg": 0.97},  # brachioradialis swell
+        {"y": -0.052, "rx": 0.047, "rz": 0.041, "x_off":  0.002, "scale_x_pos": 1.05, "scale_x_neg": 0.98},  # upper forearm peak
+        {"y": -0.010, "rx": 0.043, "rz": 0.039, "x_off":  0.000, "scale_x_pos": 1.00, "scale_x_neg": 1.00},  # elbow base
+        {"y":  0.025, "rx": 0.026, "rz": 0.025, "x_off": -0.001, "scale_x_pos": 1.00, "scale_x_neg": 1.00},  # rounded elbow cap apex
+    ]
+    pb.add_loft(subdivide_rings(fore_ctrl, 2), sides=16, mat_name="Skin", smooth=True, cap_smooth=True)
+
+    # Snug oval cloth wrist wrap (Cream) + slim tie band (Sash) hugging the forearm contour
+    wrap_ctrl = [
+        {"y": -0.246, "rx": 0.034, "rz": 0.025, "x_off": 0.000},
+        {"y": -0.210, "rx": 0.036, "rz": 0.028, "x_off": 0.000},
+        {"y": -0.172, "rx": 0.041, "rz": 0.033, "x_off": 0.001},
+    ]
+    pb.add_loft(subdivide_rings(wrap_ctrl, 2), sides=16, mat_name="Cream", smooth=True, cap_smooth=False)
     pb.add_helical_wrap(
-        y_start=-0.242, y_end=-0.176, r_start=0.034, r_end=0.040,
-        turns=2.5, cord_r=0.0035, steps=14, sides=4, mat_name="Cream",
-        offset=(0.001, 0.0, 0.0), rz_scale=0.94,
+        y_start=-0.242, y_end=-0.176, r_start=0.035, r_end=0.041,
+        turns=2.5, cord_r=0.0032, steps=16, sides=5, mat_name="Cream",
+        offset=(0.000, 0.0, 0.0), rz_scale=0.78,
     )
     pb.add_loft([
-        {"y": -0.242, "rx": 0.035, "rz": 0.034, "x_off": 0.000},
-        {"y": -0.226, "rx": 0.037, "rz": 0.036, "x_off": 0.001},
-    ], sides=14, mat_name="Sash", smooth=True, cap_smooth=False)
+        {"y": -0.243, "rx": 0.036, "rz": 0.027, "x_off": 0.000},
+        {"y": -0.227, "rx": 0.037, "rz": 0.028, "x_off": 0.000},
+    ], sides=16, mat_name="Sash", smooth=True, cap_smooth=False)
 
-    # Realistic proportional clenched fist (~0.042m wide across Z, articulated knuckles & thumb)
-    pb.add_loft([
-        {"y": -0.326, "rx": 0.025, "rz": 0.020, "x_off": 0.004},
-        {"y": -0.296, "rx": 0.032, "rz": 0.023, "x_off": 0.006},
-        {"y": -0.250, "rx": 0.029, "rz": 0.021, "x_off": 0.000},
-    ], sides=10, mat_name="Skin", offset=(0.002, 0.0, 0.0), smooth=True)
+    # Natural relaxed martial-arts fist aligned smoothly with the oval wrist
+    fist_ctrl = [
+        {"y": -0.324, "rx": 0.024, "rz": 0.019, "x_off": 0.002},  # knuckle bottom edge
+        {"y": -0.295, "rx": 0.030, "rz": 0.022, "x_off": 0.003},  # mid palm/knuckles
+        {"y": -0.264, "rx": 0.031, "rz": 0.022, "x_off": 0.001},  # palm heel
+        {"y": -0.248, "rx": 0.029, "rz": 0.021, "x_off": 0.000},  # wrist junction
+    ]
+    pb.add_loft(subdivide_rings(fist_ctrl, 2), sides=12, mat_name="Skin", offset=(0.000, 0.0, 0.0), smooth=True, cap_smooth=True)
 
-    # 4 articulated curled finger/knuckle ridges along +X
-    for i, fz in enumerate((-0.0155, -0.0052, 0.0052, 0.0155)):
+    # 4 articulated curled finger/knuckle ridges aligned cleanly with the palm
+    for i, fz in enumerate((-0.0145, -0.0048, 0.0048, 0.0145)):
         flen = 0.015 if i in (1, 2) else 0.013
         pb.add_box(
-            (0.018, flen, 0.0095), "Skin",
-            offset=(0.032, -0.304 + (1.5 - abs(i - 1.5)) * 0.002, fz),
-            rot_deg=(0.0, 0.0, -8.0), smooth=True, bevel=0.002,
+            (0.017, flen, 0.0092), "Skin",
+            offset=(0.026, -0.303 + (1.5 - abs(i - 1.5)) * 0.002, fz),
+            rot_deg=(0.0, 0.0, -6.0), smooth=True, bevel=0.0022,
         )
 
-    # Realistic tucked thumb crossing curled fingers
+    # Natural tucked thumb crossing curled fingers
     pb.add_loft([
-        {"y": -0.018, "rx": 0.009, "rz": 0.008, "x_off":  0.002},
-        {"y":  0.000, "rx": 0.010, "rz": 0.009, "x_off":  0.003},
-        {"y":  0.018, "rx": 0.008, "rz": 0.007, "x_off": -0.001},
-    ], sides=6, mat_name="Skin", offset=(0.031, -0.285, 0.015), rot_deg=(28.0, 0.0, -34.0), smooth=True)
+        {"y": -0.017, "rx": 0.0085, "rz": 0.0075, "x_off":  0.001},
+        {"y":  0.000, "rx": 0.0095, "rz": 0.0085, "x_off":  0.002},
+        {"y":  0.017, "rx": 0.0075, "rz": 0.0068, "x_off": -0.001},
+    ], sides=6, mat_name="Skin", offset=(0.025, -0.285, 0.014), rot_deg=(28.0, 0.0, -32.0), smooth=True)
     return pb
 
 
