@@ -1218,18 +1218,18 @@ func _build_visual_rig() -> void:
 	# Organic tapered front hanging cloth sash flap
 	_sash_front_flap = Node3D.new()
 	_sash_front_flap.name = "SashFrontFlap"
-	_sash_front_flap.position = Vector3(0.21, 0.04, 0.0)
+	_sash_front_flap.position = Vector3(0.152, 0.052, 0.0)
 	_hips.add_child(_sash_front_flap)
 
 	# Swaying tapered side/back sash tails
 	_sash_tail_a = Node3D.new()
 	_sash_tail_a.name = "SashTailA"
-	_sash_tail_a.position = Vector3(-0.19, 0.05, 0.13)
+	_sash_tail_a.position = Vector3(-0.142, 0.056, 0.075)
 	_hips.add_child(_sash_tail_a)
 
 	_sash_tail_b = Node3D.new()
 	_sash_tail_b.name = "SashTailB"
-	_sash_tail_b.position = Vector3(-0.19, 0.05, -0.11)
+	_sash_tail_b.position = Vector3(-0.142, 0.056, -0.065)
 	_hips.add_child(_sash_tail_b)
 
 	# Broad V-Tapered Sculpted Martial-Artist Torso
@@ -1415,7 +1415,7 @@ func _build_visual_rig() -> void:
 	# --- Left Arm ---
 	_left_arm = Node3D.new()
 	_left_arm.name = "LeftShoulder"
-	_left_arm.position = Vector3(0.0, 0.45, -0.34)
+	_left_arm.position = Vector3(0.0, 0.45, -0.235)
 	_torso.add_child(_left_arm)
 
 	_left_elbow = Node3D.new()
@@ -1468,7 +1468,7 @@ func _build_visual_rig() -> void:
 	# --- Right Arm ---
 	_right_arm = Node3D.new()
 	_right_arm.name = "RightShoulder"
-	_right_arm.position = Vector3(0.0, 0.45, 0.34)
+	_right_arm.position = Vector3(0.0, 0.45, 0.235)
 	_torso.add_child(_right_arm)
 
 	_right_elbow = Node3D.new()
@@ -1521,7 +1521,7 @@ func _build_visual_rig() -> void:
 	# --- Left Leg ---
 	_left_leg = Node3D.new()
 	_left_leg.name = "LeftHip"
-	_left_leg.position = Vector3(0.0, -0.04, -0.165)
+	_left_leg.position = Vector3(0.0, -0.04, -0.118)
 	_hips.add_child(_left_leg)
 
 	_left_knee = Node3D.new()
@@ -1563,7 +1563,7 @@ func _build_visual_rig() -> void:
 	# --- Right Leg ---
 	_right_leg = Node3D.new()
 	_right_leg.name = "RightHip"
-	_right_leg.position = Vector3(0.0, -0.04, 0.165)
+	_right_leg.position = Vector3(0.0, -0.04, 0.118)
 	_hips.add_child(_right_leg)
 
 	_right_knee = Node3D.new()

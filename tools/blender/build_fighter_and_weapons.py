@@ -732,58 +732,63 @@ class PartBuilder:
 
 
 # ---------------------------------------------------------------------------
-# Shaolin Monk Fighter (14 Pivot-Local Named Meshes — PS2 Hero Quality)
+# Shaolin Monk Fighter (14 Pivot-Local Named Meshes — Shenmue II Realism)
 # ---------------------------------------------------------------------------
 def build_hips() -> PartBuilder:
     pb = PartBuilder("HipsMesh")
 
-    # Multi-pleated flowing kung-fu robe skirt (y = -0.275 .. +0.065)
-    def skirt_pleat_fn(gx, gy, gz, angle, r_idx):
-        t = max(0.0, min(1.0, (0.065 - gy) / 0.34))
-        amp = 0.004 + 0.018 * (t ** 1.15)
-        # Primary deep kung-fu robe pleats + subtle secondary cloth ripple
-        wave = math.cos(angle * 6.0) * amp + math.sin(angle * 12.0 + 0.4) * (amp * 0.25)
-        ca, sa = math.cos(angle), math.sin(angle)
+    # Tailored Tangzhuang / kung-fu jacket lower hem draped cleanly over hips (y = -0.175 .. +0.065)
+    # No giant flared cartoon skirt — subtle vertical drape & slight side vents
+    def jacket_hem_fold(gx, gy, gz, angle, r_idx):
+        t = max(0.0, min(1.0, (0.065 - gy) / 0.240))
+        amp = 0.002 + 0.005 * (t ** 1.2)
+        wave = math.cos(angle * 6.0) * amp + math.sin(angle * 10.0 + 0.5) * (amp * 0.25)
+        # Subtle side vent slit relief at +-Z near bottom edge
+        sa = math.sin(angle)
+        if abs(sa) > 0.90 and gy < -0.09:
+            vent = ((abs(sa) - 0.90) / 0.10) * t
+            wave -= 0.004 * vent
+        ca = math.cos(angle)
         return (gx + ca * wave, gy, gz + sa * wave)
 
-    skirt_ctrl = [
-        {"y": -0.275, "rx": 0.252, "rz": 0.312, "x_off": -0.004},
-        {"y": -0.190, "rx": 0.228, "rz": 0.284, "x_off": -0.002},
-        {"y": -0.095, "rx": 0.196, "rz": 0.246, "x_off": -0.004},
-        {"y":  0.000, "rx": 0.172, "rz": 0.220, "x_off": -0.006},
-        {"y":  0.065, "rx": 0.156, "rz": 0.205, "x_off": -0.008},
+    hem_ctrl = [
+        {"y": -0.175, "rx": 0.148, "rz": 0.200, "x_off": -0.004},
+        {"y": -0.105, "rx": 0.142, "rz": 0.194, "x_off": -0.003},
+        {"y": -0.035, "rx": 0.136, "rz": 0.184, "x_off": -0.004},
+        {"y":  0.025, "rx": 0.131, "rz": 0.174, "x_off": -0.005},
+        {"y":  0.065, "rx": 0.128, "rz": 0.168, "x_off": -0.006},
     ]
     pb.add_loft(
-        subdivide_rings(skirt_ctrl, 1),
-        sides=16,
+        subdivide_rings(hem_ctrl, 1),
+        sides=18,
         mat_name="RobeDark",
         smooth=True,
         cap_smooth=False,
-        mod_fn=skirt_pleat_fn,
+        mod_fn=jacket_hem_fold,
     )
 
-    # Thick wrapped multi-band crimson sash belt (y = -0.014 .. +0.145)
+    # Flat wrapped cloth waist sash (y = 0.005 .. +0.115) — snug, realistic cloth thickness
     sash_ctrl = [
-        {"y": -0.014, "rx": 0.192, "rz": 0.240, "x_off": -0.006},
-        {"y":  0.018, "rx": 0.206, "rz": 0.252, "x_off": -0.003},
-        {"y":  0.045, "rx": 0.196, "rz": 0.244, "x_off": -0.003},  # wrapped band seam
-        {"y":  0.078, "rx": 0.212, "rz": 0.258, "x_off": -0.001},
-        {"y":  0.112, "rx": 0.194, "rz": 0.240, "x_off": -0.005},
-        {"y":  0.145, "rx": 0.168, "rz": 0.214, "x_off": -0.008},
+        {"y": 0.005, "rx": 0.140, "rz": 0.182, "x_off": -0.005},
+        {"y": 0.032, "rx": 0.147, "rz": 0.189, "x_off": -0.003},
+        {"y": 0.056, "rx": 0.142, "rz": 0.184, "x_off": -0.004},  # overlapping wrap seam
+        {"y": 0.084, "rx": 0.148, "rz": 0.188, "x_off": -0.002},
+        {"y": 0.115, "rx": 0.136, "rz": 0.176, "x_off": -0.005},
     ]
-    pb.add_loft(sash_ctrl, sides=16, mat_name="Sash", smooth=True, cap_smooth=False)
+    pb.add_loft(sash_ctrl, sides=18, mat_name="Sash", smooth=True, cap_smooth=False)
 
-    # Sculpted double-loop front sash knot at (0.202, 0.060, 0.0)
-    pb.add_uv_sphere(
-        radius=0.052, segs=8, rings=4, mat_name="Sash",
-        offset=(0.204, 0.060, 0.0), scale=(0.82, 0.86, 1.08), smooth=True,
+    # Compact flat cloth front knot at (0.148, 0.058, 0.0)
+    pb.add_box(
+        (0.022, 0.036, 0.052), "Sash",
+        offset=(0.148, 0.058, 0.0), rot_deg=(0.0, 0.0, -4.0),
+        smooth=True, bevel=0.006,
     )
-    # Left & right cloth knot loops
+    # Tight flat side tuck loops
     for side in (-1.0, 1.0):
-        pb.add_torus_ring(
-            major_r=0.036, minor_r=0.014, major_seg=8, minor_seg=5,
-            mat_name="Sash", offset=(0.210, 0.058, side * 0.046),
-            rot_deg=(side * 22.0, 12.0, 8.0), smooth=True,
+        pb.add_box(
+            (0.016, 0.028, 0.032), "Sash",
+            offset=(0.144, 0.056, side * 0.032), rot_deg=(side * 12.0, side * 14.0, 0.0),
+            smooth=True, bevel=0.005,
         )
     return pb
 
@@ -791,10 +796,10 @@ def build_hips() -> PartBuilder:
 def build_sash_front() -> PartBuilder:
     pb = PartBuilder("SashFrontMesh")
     pb.add_ribbon([
-        {"y":  0.012, "x": 0.006, "z":  0.000, "half_w": 0.064, "half_t": 0.018},
-        {"y": -0.110, "x": 0.022, "z":  0.004, "half_w": 0.078, "half_t": 0.020},
-        {"y": -0.250, "x": 0.034, "z": -0.002, "half_w": 0.082, "half_t": 0.017},
-        {"y": -0.390, "x": 0.044, "z":  0.000, "half_w": 0.052, "half_t": 0.011},
+        {"y":  0.008, "x": 0.002, "z":  0.000, "half_w": 0.028, "half_t": 0.007},
+        {"y": -0.095, "x": 0.010, "z":  0.002, "half_w": 0.034, "half_t": 0.007},
+        {"y": -0.215, "x": 0.015, "z": -0.002, "half_w": 0.036, "half_t": 0.006},
+        {"y": -0.320, "x": 0.019, "z":  0.000, "half_w": 0.028, "half_t": 0.005},
     ], mat_name="Sash", smooth=True, subdivisions=2, cross_points=8)
     return pb
 
@@ -802,10 +807,10 @@ def build_sash_front() -> PartBuilder:
 def build_sash_tail_a() -> PartBuilder:
     pb = PartBuilder("SashTailAMesh")
     pb.add_ribbon([
-        {"y":  0.012, "x": -0.008, "z": 0.000, "half_w": 0.042, "half_t": 0.014},
-        {"y": -0.120, "x": -0.024, "z": 0.006, "half_w": 0.054, "half_t": 0.015},
-        {"y": -0.270, "x": -0.046, "z": 0.014, "half_w": 0.052, "half_t": 0.013},
-        {"y": -0.410, "x": -0.068, "z": 0.020, "half_w": 0.030, "half_t": 0.009},
+        {"y":  0.008, "x": -0.002, "z": 0.000, "half_w": 0.024, "half_t": 0.006},
+        {"y": -0.095, "x": -0.012, "z": 0.004, "half_w": 0.030, "half_t": 0.006},
+        {"y": -0.210, "x": -0.022, "z": 0.008, "half_w": 0.030, "half_t": 0.005},
+        {"y": -0.315, "x": -0.030, "z": 0.012, "half_w": 0.022, "half_t": 0.004},
     ], mat_name="Sash", smooth=True, subdivisions=2, cross_points=8)
     return pb
 
@@ -813,10 +818,10 @@ def build_sash_tail_a() -> PartBuilder:
 def build_sash_tail_b() -> PartBuilder:
     pb = PartBuilder("SashTailBMesh")
     pb.add_ribbon([
-        {"y":  0.012, "x": -0.008, "z":  0.000, "half_w": 0.038, "half_t": 0.012},
-        {"y": -0.105, "x": -0.020, "z": -0.006, "half_w": 0.046, "half_t": 0.014},
-        {"y": -0.230, "x": -0.038, "z": -0.012, "half_w": 0.044, "half_t": 0.012},
-        {"y": -0.345, "x": -0.056, "z": -0.018, "half_w": 0.026, "half_t": 0.008},
+        {"y":  0.008, "x": -0.002, "z":  0.000, "half_w": 0.022, "half_t": 0.006},
+        {"y": -0.085, "x": -0.010, "z": -0.004, "half_w": 0.026, "half_t": 0.005},
+        {"y": -0.185, "x": -0.018, "z": -0.008, "half_w": 0.026, "half_t": 0.005},
+        {"y": -0.275, "x": -0.024, "z": -0.011, "half_w": 0.020, "half_t": 0.004},
     ], mat_name="Sash", smooth=True, subdivisions=2, cross_points=8)
     return pb
 
@@ -824,112 +829,129 @@ def build_sash_tail_b() -> PartBuilder:
 def build_torso() -> PartBuilder:
     pb = PartBuilder("TorsoMesh")
 
-    # Sculpted athletic V-tapered upper body (y = -0.05 .. +0.60)
-    def torso_anatomy(gx, gy, gz, angle, r_idx):
+    # Realistic athletic martial artist torso / tailored Tangzhuang jacket (y = -0.045 .. +0.565)
+    # Shoulder half-width max ±0.240m, natural waist ±0.165m
+    def torso_tailoring(gx, gy, gz, angle, r_idx):
         ca, sa = math.cos(angle), math.sin(angle)
         dx = 0.0
         dz = 0.0
-        # Waist cloth folds near bottom (y < 0.14)
-        if gy < 0.15:
-            wt = max(0.0, (0.15 - gy) / 0.20)
-            fold = math.cos(angle * 7.0) * 0.006 * wt
+        # Subtle cloth compression folds above waist sash (y < 0.16)
+        if gy < 0.16:
+            wt = max(0.0, (0.16 - gy) / 0.205)
+            fold = math.cos(angle * 8.0 + gy * 18.0) * 0.0032 * wt
             dx += ca * fold
             dz += sa * fold
-        # Pectoral contour & sternum groove (y in 0.18 .. 0.48)
-        if 0.18 < gy < 0.49 and ca > 0.15:
-            pt = math.sin(((gy - 0.18) / 0.31) * math.pi)
-            pec_lobe = math.sin(min(1.0, abs(sa) * 1.35) * math.pi)
-            dx += (0.028 * pt * (ca ** 1.15)) * (0.28 + 0.72 * pec_lobe)
-            # Subtle central sternum hollow
-            if abs(sa) < 0.22:
-                dx -= 0.008 * pt * (1.0 - abs(sa) / 0.22)
-        # Back shoulder blades & spinal crease (y in 0.16 .. 0.50)
-        if 0.16 < gy < 0.52 and ca < -0.25:
-            bt = math.sin(((gy - 0.16) / 0.36) * math.pi)
-            spine = max(0.0, 1.0 - abs(sa) * 3.2)
+        # Grounded natural chest contour (no inflated heroic balloons)
+        if 0.20 < gy < 0.48 and ca > 0.20:
+            pt = math.sin(((gy - 0.20) / 0.28) * math.pi)
+            pec_lobe = math.sin(min(1.0, abs(sa) * 1.45) * math.pi)
+            dx += (0.011 * pt * (ca ** 1.1)) * (0.35 + 0.65 * pec_lobe)
+            # Subtle sternum plane flattening
+            if abs(sa) < 0.20:
+                dx -= 0.003 * pt * (1.0 - abs(sa) / 0.20)
+        # Subtle shoulder-blade / upper back plane & spinal dip
+        if 0.18 < gy < 0.50 and ca < -0.25:
+            bt = math.sin(((gy - 0.18) / 0.32) * math.pi)
+            spine = max(0.0, 1.0 - abs(sa) * 3.4)
             scapula = math.sin(min(1.0, max(0.0, (abs(sa) - 0.18) * 1.8)) * math.pi)
-            dx += 0.011 * bt * spine - 0.012 * bt * scapula * abs(ca)
-        # Broad athletic lats along +-Z
-        if 0.14 < gy < 0.49:
-            lt = math.sin(((gy - 0.14) / 0.35) * math.pi)
-            dz += math.copysign(0.016 * lt * (abs(sa) ** 1.4), sa)
+            dx += 0.006 * bt * spine - 0.005 * bt * scapula * abs(ca)
+        # Slight horizontal tension crease near armpit/chest
+        if 0.32 < gy < 0.42 and abs(sa) > 0.45:
+            ct = math.sin(((gy - 0.32) / 0.10) * math.pi)
+            dz += math.copysign(0.003 * ct * math.cos(gy * 65.0), sa)
         return (gx + dx, gy, gz + dz)
 
     torso_ctrl = [
-        {"y": -0.050, "rx": 0.158, "rz": 0.214, "x_off": -0.005},
-        {"y":  0.045, "rx": 0.136, "rz": 0.186, "x_off": -0.012},  # cinched waist
-        {"y":  0.145, "rx": 0.152, "rz": 0.218, "x_off": -0.002},  # lower ribcage
-        {"y":  0.265, "rx": 0.182, "rz": 0.272, "x_off":  0.014},  # mid chest
-        {"y":  0.395, "rx": 0.206, "rz": 0.324, "x_off":  0.026},  # upper pecs / broad shoulders
-        {"y":  0.495, "rx": 0.168, "rz": 0.286, "x_off":  0.012},  # trapezius / collarbone slope
-        {"y":  0.555, "rx": 0.118, "rz": 0.172, "x_off":  0.004},  # trap taper
-        {"y":  0.605, "rx": 0.086, "rz": 0.104, "x_off":  0.000},  # neck base
+        {"y": -0.045, "rx": 0.128, "rz": 0.168, "x_off": -0.004},  # hip overlap
+        {"y":  0.050, "rx": 0.120, "rz": 0.164, "x_off": -0.006},  # natural waist
+        {"y":  0.155, "rx": 0.130, "rz": 0.182, "x_off":  0.000},  # lower ribcage
+        {"y":  0.285, "rx": 0.146, "rz": 0.214, "x_off":  0.008},  # mid chest
+        {"y":  0.415, "rx": 0.152, "rz": 0.240, "x_off":  0.012},  # athletic shoulders (±0.24m)
+        {"y":  0.495, "rx": 0.126, "rz": 0.196, "x_off":  0.004},  # collarbone / traps
+        {"y":  0.545, "rx": 0.088, "rz": 0.104, "x_off": -0.002},  # neck base
+        {"y":  0.565, "rx": 0.064, "rz": 0.068, "x_off": -0.004},  # inside collar
     ]
     pb.add_loft(
         subdivide_rings(torso_ctrl, 1),
-        sides=18,
+        sides=20,
         mat_name="Robe",
         smooth=True,
         cap_smooth=False,
-        mod_fn=torso_anatomy,
+        mod_fn=torso_tailoring,
     )
 
-    # Cream inner V-neck tunic exposed at chest opening
-    tunic_ctrl = [
-        {"y": 0.245, "rx": 0.020, "rz": 0.048, "x_off": 0.002},
-        {"y": 0.350, "rx": 0.028, "rz": 0.072, "x_off": 0.014},
-        {"y": 0.460, "rx": 0.032, "rz": 0.086, "x_off": 0.012},
-        {"y": 0.525, "rx": 0.022, "rz": 0.074, "x_off": -0.008},
+    # Tailored stand-up Mandarin collar (0.038m tall, RobeDark trim)
+    collar_ctrl = [
+        {"y": 0.526, "rx": 0.086, "rz": 0.094, "x_off": -0.002},
+        {"y": 0.538, "rx": 0.076, "rz": 0.080, "x_off": -0.003},
+        {"y": 0.564, "rx": 0.073, "rz": 0.076, "x_off": -0.003},
+        {"y": 0.570, "rx": 0.070, "rz": 0.073, "x_off": -0.003},
     ]
-    pb.add_loft(tunic_ctrl, sides=10, mat_name="Cream", offset=(0.200, 0.0, 0.0), smooth=True)
+    pb.add_loft(collar_ctrl, sides=18, mat_name="RobeDark", smooth=True, cap_smooth=False)
 
-    # Layered overlapping kung-fu gi lapels (Sash) hugging pectoral slope with hem thickness
-    pb.add_ribbon([
-        {"y": 0.165, "x": 0.194, "z":  0.010, "half_w": 0.032, "half_t": 0.015},
-        {"y": 0.275, "x": 0.222, "z": -0.042, "half_w": 0.035, "half_t": 0.016},
-        {"y": 0.405, "x": 0.236, "z": -0.086, "half_w": 0.036, "half_t": 0.017},
-        {"y": 0.515, "x": 0.174, "z": -0.104, "half_w": 0.032, "half_t": 0.016},
-    ], mat_name="Sash", smooth=True, subdivisions=1, cross_points=6)
-    pb.add_ribbon([
-        {"y": 0.185, "x": 0.188, "z": -0.018, "half_w": 0.030, "half_t": 0.014},
-        {"y": 0.285, "x": 0.218, "z":  0.042, "half_w": 0.035, "half_t": 0.016},
-        {"y": 0.405, "x": 0.236, "z":  0.086, "half_w": 0.036, "half_t": 0.017},
-        {"y": 0.515, "x": 0.174, "z":  0.104, "half_w": 0.032, "half_t": 0.016},
-    ], mat_name="Sash", smooth=True, subdivisions=1, cross_points=6)
+    # Subtle Cream inner undershirt visible right at the collar front notch
+    pb.add_box(
+        (0.012, 0.026, 0.022), "Cream",
+        offset=(0.068, 0.548, 0.0), rot_deg=(0.0, 0.0, 6.0),
+        smooth=True, bevel=0.002,
+    )
 
-    # Draped shoulder vest / collar trim (RobeDark)
-    vest_ctrl = [
-        {"y": 0.482, "rx": 0.180, "rz": 0.302, "x_off": 0.012},
-        {"y": 0.528, "rx": 0.152, "rz": 0.238, "x_off": 0.006},
-        {"y": 0.588, "rx": 0.102, "rz": 0.138, "x_off": 0.000},
+    # Clean center front Tangzhuang placket strip (RobeDark)
+    pb.add_ribbon([
+        {"y": 0.025, "x": 0.123, "z": 0.0, "half_w": 0.014, "half_t": 0.006},
+        {"y": 0.155, "x": 0.132, "z": 0.0, "half_w": 0.014, "half_t": 0.006},
+        {"y": 0.285, "x": 0.158, "z": 0.0, "half_w": 0.014, "half_t": 0.006},
+        {"y": 0.415, "x": 0.168, "z": 0.0, "half_w": 0.014, "half_t": 0.006},
+        {"y": 0.500, "x": 0.126, "z": 0.0, "half_w": 0.013, "half_t": 0.006},
+        {"y": 0.545, "x": 0.082, "z": 0.0, "half_w": 0.012, "half_t": 0.005},
+    ], mat_name="RobeDark", smooth=True, subdivisions=2, cross_points=6)
+
+    # 5 traditional Chinese frog buttons (pankou) — small ~0.010m thin dark cord loops
+    pankou_positions = [
+        (0.500, 0.131),
+        (0.405, 0.172),
+        (0.305, 0.165),
+        (0.205, 0.146),
+        (0.105, 0.129),
     ]
-    pb.add_loft(vest_ctrl, sides=18, mat_name="RobeDark", smooth=True, cap_smooth=False)
+    for py, px in pankou_positions:
+        # Horizontal thin cord bar crossing the placket
+        pb.add_box(
+            (0.007, 0.008, 0.032), "Shoe",
+            offset=(px, py, 0.0), smooth=True, bevel=0.002,
+        )
+        # Tiny knotted frog ball center
+        pb.add_uv_sphere(
+            radius=0.0055, segs=6, rings=3, mat_name="Sash",
+            offset=(px + 0.004, py, 0.0), smooth=True,
+        )
 
-    # 14-bead smooth spherical wooden prayer necklace + larger carved central lotus bead
-    bead_count = 14
-    tilt_rad = math.radians(-28.0)
+    # Small realistic dark seam piping around shoulder yolk (subtle RobeDark trim)
+    pb.add_loft([
+        {"y": 0.492, "rx": 0.132, "rz": 0.206, "x_off": 0.005},
+        {"y": 0.512, "rx": 0.118, "rz": 0.176, "x_off": 0.002},
+    ], sides=18, mat_name="RobeDark", smooth=True, cap_smooth=False)
+
+    # Realistic small sandalwood prayer beads (r = 0.009m) draped neatly around the collar
+    bead_count = 24
+    tilt_rad = math.radians(-22.0)
     ct, st = math.cos(tilt_rad), math.sin(tilt_rad)
     for i in range(bead_count):
         a = (i / bead_count) * math.tau
-        lx = math.cos(a) * 0.232
-        lz = math.sin(a) * 0.240
-        gx = 0.058 + lx * ct
-        gy = 0.460 + lx * st
+        lx = math.cos(a) * 0.114
+        lz = math.sin(a) * 0.116
+        gx = 0.036 + lx * ct
+        gy = 0.484 + lx * st
         gz = lz
         if i == 0:
-            # Larger carved central lotus bead
+            # Slightly larger carved guru bead at center front
             pb.add_uv_sphere(
-                radius=0.039, segs=8, rings=4, mat_name="Bead",
-                offset=(gx + 0.010, gy - 0.010, gz), scale=(1.0, 1.15, 1.0), smooth=True,
-            )
-            pb.add_torus_ring(
-                major_r=0.036, minor_r=0.007, major_seg=8, minor_seg=4,
-                mat_name="Bead", offset=(gx + 0.010, gy - 0.010, gz),
-                rot_deg=(0.0, 0.0, -28.0), smooth=True,
+                radius=0.012, segs=8, rings=4, mat_name="Bead",
+                offset=(gx + 0.003, gy - 0.003, gz), scale=(1.0, 1.15, 1.0), smooth=True,
             )
         else:
             pb.add_uv_sphere(
-                radius=0.025, segs=6, rings=3, mat_name="Bead",
+                radius=0.009, segs=6, rings=3, mat_name="Bead",
                 offset=(gx, gy, gz), smooth=True,
             )
 
@@ -939,158 +961,177 @@ def build_torso() -> PartBuilder:
 def build_head() -> PartBuilder:
     pb = PartBuilder("HeadMesh")
 
-    # Smooth oval human cranium with brow ridge, cheekbones, tapered jaw & chin
-    def face_anatomy(gx, gy, gz, angle, r_idx):
+    # True 7.5-8 head realistic human proportions (~0.22m chin-to-crown, ~0.23m total)
+    # Neck: -0.04 .. +0.045, Chin: +0.055, Crown: +0.275
+    # Width: rz ~ 0.078-0.085, Front-back: rx ~ 0.095-0.105
+    def face_planes(gx, gy, gz, angle, r_idx):
         ca, sa = math.cos(angle), math.sin(angle)
         dx = 0.0
         dz = 0.0
-        # Chin / jawline sharpness
-        if 0.045 < gy < 0.115 and ca > 0.35:
-            jt = math.sin(((gy - 0.045) / 0.070) * math.pi)
-            dx += 0.018 * jt * ((ca - 0.35) / 0.65)
-            # Taper side jaw smoothly
-            dz -= math.copysign(0.006 * jt * abs(sa), sa)
-        # Cheekbones flare
-        if 0.120 < gy < 0.185 and 0.05 < ca < 0.85:
-            ct = math.sin(((gy - 0.120) / 0.065) * math.pi)
-            dz += math.copysign(0.013 * ct * math.sin(ca * math.pi), sa)
-            dx += 0.007 * ct * math.sin(ca * math.pi)
-        # Prominent martial artist brow ridge
-        if 0.192 < gy < 0.232 and ca > 0.50:
-            bt = math.sin(((gy - 0.192) / 0.040) * math.pi)
-            dx += 0.014 * bt * ((ca - 0.50) / 0.50)
-        # Slight occipital curve at back of skull
-        if 0.14 < gy < 0.28 and ca < -0.5:
-            dx -= 0.008 * abs(ca) * math.sin(((gy - 0.14) / 0.14) * math.pi)
+        # Defined jaw & chin (y = 0.055 .. 0.105)
+        if 0.055 < gy < 0.108 and ca > 0.25:
+            jt = math.sin(((gy - 0.055) / 0.053) * math.pi)
+            dx += 0.009 * jt * ((ca - 0.25) / 0.75)
+            # Subtle mandibular corner taper
+            dz -= math.copysign(0.004 * jt * (abs(sa) ** 1.3), sa)
+        # Cheekbones (zygomatic arch, y = 0.130 .. 0.172)
+        if 0.130 < gy < 0.172 and 0.15 < ca < 0.85:
+            ct = math.sin(((gy - 0.130) / 0.042) * math.pi)
+            dz += math.copysign(0.006 * ct * math.sin(ca * math.pi), sa)
+            dx += 0.004 * ct * math.sin(ca * math.pi)
+        # Recessed eye sockets plane right under brow (y = 0.158 .. 0.184)
+        if 0.158 < gy < 0.184 and ca > 0.65:
+            eye_sep = abs(abs(sa) - 0.36)
+            if eye_sep < 0.20:
+                et = math.sin(((gy - 0.158) / 0.026) * math.pi) * (1.0 - eye_sep / 0.20)
+                dx -= 0.008 * et
+        # Crisp subtle brow ridge (y = 0.182 .. 0.205)
+        if 0.182 < gy < 0.205 and ca > 0.55:
+            bt = math.sin(((gy - 0.182) / 0.023) * math.pi)
+            dx += 0.007 * bt * ((ca - 0.55) / 0.45)
+        # Natural occipital curve at back of skull
+        if 0.135 < gy < 0.245 and ca < -0.55:
+            ot = math.sin(((gy - 0.135) / 0.110) * math.pi)
+            dx -= 0.006 * ot * abs(ca)
         return (gx + dx, gy, gz + dz)
 
     head_ctrl = [
-        {"y": -0.040, "rx": 0.082, "rz": 0.090, "x_off": -0.008},  # neck base
-        {"y":  0.025, "rx": 0.072, "rz": 0.074, "x_off": -0.004},  # upper neck
-        {"y":  0.068, "rx": 0.096, "rz": 0.086, "x_off":  0.028},  # chin & jaw
-        {"y":  0.118, "rx": 0.116, "rz": 0.106, "x_off":  0.024},  # mouth/lower cheek
-        {"y":  0.158, "rx": 0.128, "rz": 0.118, "x_off":  0.018},  # cheekbones
-        {"y":  0.205, "rx": 0.138, "rz": 0.124, "x_off":  0.010},  # brow ridge
-        {"y":  0.268, "rx": 0.134, "rz": 0.120, "x_off":  0.000},  # forehead / cranium
-        {"y":  0.326, "rx": 0.104, "rz": 0.094, "x_off": -0.008},  # upper skull
-        {"y":  0.362, "rx": 0.036, "rz": 0.032, "x_off": -0.012},  # crown
+        {"y": -0.040, "rx": 0.062, "rz": 0.064, "x_off": -0.006},  # neck base
+        {"y":  0.015, "rx": 0.056, "rz": 0.055, "x_off": -0.004},  # mid neck
+        {"y":  0.046, "rx": 0.058, "rz": 0.056, "x_off":  0.000},  # upper throat
+        {"y":  0.060, "rx": 0.072, "rz": 0.054, "x_off":  0.018},  # chin
+        {"y":  0.092, "rx": 0.088, "rz": 0.069, "x_off":  0.016},  # jaw / lower cheek
+        {"y":  0.128, "rx": 0.096, "rz": 0.077, "x_off":  0.012},  # mid face / mouth
+        {"y":  0.165, "rx": 0.102, "rz": 0.082, "x_off":  0.008},  # cheekbones / eyes
+        {"y":  0.198, "rx": 0.105, "rz": 0.084, "x_off":  0.003},  # brow / temples
+        {"y":  0.236, "rx": 0.099, "rz": 0.081, "x_off": -0.004},  # forehead / cranium
+        {"y":  0.264, "rx": 0.070, "rz": 0.058, "x_off": -0.008},  # upper skull
+        {"y":  0.275, "rx": 0.028, "rz": 0.024, "x_off": -0.010},  # crown
     ]
     pb.add_loft(
         subdivide_rings(head_ctrl, 1),
-        sides=18,
+        sides=20,
         mat_name="Skin",
         smooth=True,
-        mod_fn=face_anatomy,
+        mod_fn=face_planes,
     )
 
-    # Sculpted nose (bridge + tip + nostrils)
+    # Straight sculpted nose bridge + realistic tip + alar wings (nostrils)
     pb.add_loft([
-        {"y": -0.036, "rx": 0.026, "rz": 0.022, "x_off":  0.012},
-        {"y": -0.016, "rx": 0.030, "rz": 0.024, "x_off":  0.016},
-        {"y":  0.012, "rx": 0.020, "rz": 0.018, "x_off":  0.006},
-        {"y":  0.042, "rx": 0.013, "rz": 0.015, "x_off": -0.004},
-    ], sides=8, mat_name="Skin", offset=(0.144, 0.152, 0.0), rot_deg=(0.0, 0.0, 12.0), smooth=True)
-    for sz in (-0.016, 0.016):
+        {"y": -0.024, "rx": 0.015, "rz": 0.012, "x_off":  0.010},
+        {"y": -0.010, "rx": 0.018, "rz": 0.013, "x_off":  0.012},  # tip
+        {"y":  0.008, "rx": 0.012, "rz": 0.009, "x_off":  0.006},  # bridge
+        {"y":  0.028, "rx": 0.008, "rz": 0.008, "x_off": -0.001},  # nasion
+    ], sides=8, mat_name="Skin", offset=(0.106, 0.150, 0.0), rot_deg=(0.0, 0.0, 10.0), smooth=True)
+    for sz in (-0.011, 0.011):
         pb.add_uv_sphere(
-            radius=0.012, segs=6, rings=3, mat_name="Skin",
-            offset=(0.152, 0.124, sz), scale=(1.0, 0.78, 0.95), smooth=True,
+            radius=0.0075, segs=6, rings=3, mat_name="Skin",
+            offset=(0.108, 0.130, sz), scale=(1.0, 0.72, 0.90), smooth=True,
         )
 
-    # Sculpted lips / determined mouth crease
+    # Subtle realistic lips & mouth crease
     pb.add_ribbon([
-        {"y": 0.101, "x": 0.132, "z": -0.034, "half_w": 0.005, "half_t": 0.008},
-        {"y": 0.104, "x": 0.143, "z":  0.000, "half_w": 0.006, "half_t": 0.011},
-        {"y": 0.101, "x": 0.132, "z":  0.034, "half_w": 0.005, "half_t": 0.008},
+        {"y": 0.106, "x": 0.095, "z": -0.022, "half_w": 0.003, "half_t": 0.004},
+        {"y": 0.108, "x": 0.105, "z":  0.000, "half_w": 0.0035, "half_t": 0.0055},
+        {"y": 0.106, "x": 0.095, "z":  0.022, "half_w": 0.003, "half_t": 0.004},
     ], mat_name="SkinShade", smooth=True, subdivisions=1, cross_points=6)
     pb.add_ribbon([
-        {"y": 0.092, "x": 0.130, "z": -0.028, "half_w": 0.006, "half_t": 0.009},
-        {"y": 0.091, "x": 0.142, "z":  0.000, "half_w": 0.007, "half_t": 0.012},
-        {"y": 0.092, "x": 0.130, "z":  0.028, "half_w": 0.006, "half_t": 0.009},
+        {"y": 0.100, "x": 0.094, "z": -0.019, "half_w": 0.0035, "half_t": 0.004},
+        {"y": 0.099, "x": 0.104, "z":  0.000, "half_w": 0.004, "half_t": 0.006},
+        {"y": 0.100, "x": 0.094, "z":  0.019, "half_w": 0.0035, "half_t": 0.004},
     ], mat_name="Skin", smooth=True, subdivisions=1, cross_points=6)
 
-    # Recessed eye sockets (SkinShade), glossy eyes (Eye), upper/lower eyelids (Skin)
-    for sz in (-0.050, 0.050):
+    # Realistic recessed eye sockets (SkinShade), off-white sclera (Cream), dark iris (Eye), upper eyelid overhang (Skin)
+    for sz in (-0.032, 0.032):
         # Socket shadow recess
         pb.add_loft([
-            {"y": -0.018, "rx": 0.012, "rz": 0.028},
-            {"y":  0.000, "rx": 0.016, "rz": 0.032},
-            {"y":  0.018, "rx": 0.012, "rz": 0.028},
-        ], sides=8, mat_name="SkinShade", offset=(0.131, 0.178, sz), smooth=True)
-        # Glossy eyeball
+            {"y": -0.009, "rx": 0.007, "rz": 0.016},
+            {"y":  0.000, "rx": 0.009, "rz": 0.018},
+            {"y":  0.009, "rx": 0.007, "rz": 0.016},
+        ], sides=8, mat_name="SkinShade", offset=(0.096, 0.172, sz), smooth=True)
+        # Off-white sclera (Cream)
         pb.add_uv_sphere(
-            radius=0.017, segs=8, rings=4, mat_name="Eye",
-            offset=(0.141, 0.177, sz), scale=(0.75, 0.72, 1.12), smooth=True,
+            radius=0.010, segs=8, rings=4, mat_name="Cream",
+            offset=(0.098, 0.172, sz), scale=(0.55, 0.50, 1.15), smooth=True,
         )
-        # Upper eyelid arc
+        # Dark brown/black iris (Eye)
+        pb.add_uv_sphere(
+            radius=0.0055, segs=8, rings=4, mat_name="Eye",
+            offset=(0.103, 0.172, sz), scale=(0.45, 0.72, 0.85), smooth=True,
+        )
+        # Crisp upper eyelid overhang (Skin)
         pb.add_ribbon([
-            {"y": 0.183, "x": 0.138, "z": sz - 0.024, "half_w": 0.004, "half_t": 0.008},
-            {"y": 0.188, "x": 0.148, "z": sz,         "half_w": 0.005, "half_t": 0.010},
-            {"y": 0.183, "x": 0.138, "z": sz + 0.024, "half_w": 0.004, "half_t": 0.008},
+            {"y": 0.174, "x": 0.097, "z": sz - 0.014, "half_w": 0.0028, "half_t": 0.005},
+            {"y": 0.178, "x": 0.106, "z": sz,         "half_w": 0.0032, "half_t": 0.006},
+            {"y": 0.174, "x": 0.097, "z": sz + 0.014, "half_w": 0.0028, "half_t": 0.005},
         ], mat_name="Skin", smooth=True, subdivisions=1, cross_points=6)
-        # Lower eyelid arc
+        # Subtle lower eyelid rim
         pb.add_ribbon([
-            {"y": 0.170, "x": 0.136, "z": sz - 0.022, "half_w": 0.003, "half_t": 0.007},
-            {"y": 0.168, "x": 0.145, "z": sz,         "half_w": 0.004, "half_t": 0.008},
-            {"y": 0.170, "x": 0.136, "z": sz + 0.022, "half_w": 0.003, "half_t": 0.007},
+            {"y": 0.168, "x": 0.096, "z": sz - 0.012, "half_w": 0.002, "half_t": 0.004},
+            {"y": 0.166, "x": 0.103, "z": sz,         "half_w": 0.002, "half_t": 0.0045},
+            {"y": 0.168, "x": 0.096, "z": sz + 0.012, "half_w": 0.002, "half_t": 0.004},
         ], mat_name="Skin", smooth=True, subdivisions=1, cross_points=6)
 
-    # Expressive angled eyebrows
-    pb.add_box((0.024, 0.014, 0.056), "Brow", offset=(0.145, 0.206, -0.052), rot_deg=(-15.0, 0.0, 0.0), smooth=True, bevel=0.003)
-    pb.add_box((0.024, 0.014, 0.056), "Brow", offset=(0.145, 0.206,  0.052), rot_deg=( 15.0, 0.0, 0.0), smooth=True, bevel=0.003)
+    # Slim natural curved eyebrows (Brow)
+    for side in (-1.0, 1.0):
+        pb.add_ribbon([
+            {"y": 0.189, "x": 0.107, "z": side * 0.014, "half_w": 0.0032, "half_t": 0.004},
+            {"y": 0.193, "x": 0.106, "z": side * 0.032, "half_w": 0.0038, "half_t": 0.0045},
+            {"y": 0.190, "x": 0.096, "z": side * 0.049, "half_w": 0.0025, "half_t": 0.0035},
+        ], mat_name="Brow", smooth=True, subdivisions=1, cross_points=6)
 
-    # Detailed ears with outer helix rim on ±Z
-    for sz in (-0.126, 0.126):
+    # Compact realistic ears (~0.055m tall) hugging the skull
+    for sz in (-0.082, 0.082):
         side = 1.0 if sz > 0 else -1.0
         pb.add_loft([
-            {"y": -0.036, "rx": 0.020, "rz": 0.012, "x_off":  0.002},
-            {"y":  0.000, "rx": 0.028, "rz": 0.015, "x_off":  0.000},
-            {"y":  0.038, "rx": 0.024, "rz": 0.013, "x_off": -0.002},
-        ], sides=8, mat_name="Skin", offset=(-0.006, 0.166, sz), smooth=True)
-        # Outer rim curl
+            {"y": -0.026, "rx": 0.013, "rz": 0.007, "x_off":  0.002},
+            {"y":  0.000, "rx": 0.019, "rz": 0.009, "x_off":  0.000},
+            {"y":  0.028, "rx": 0.016, "rz": 0.008, "x_off": -0.002},
+        ], sides=8, mat_name="Skin", offset=(-0.006, 0.162, sz), smooth=True)
         pb.add_torus_ring(
-            major_r=0.026, minor_r=0.006, major_seg=6, minor_seg=4,
-            mat_name="Skin", offset=(-0.008, 0.168, sz + side * 0.006),
+            major_r=0.017, minor_r=0.0038, major_seg=8, minor_seg=4,
+            mat_name="Skin", offset=(-0.008, 0.164, sz + side * 0.003),
             rot_deg=(0.0, 90.0, 0.0), smooth=True,
         )
 
-    # Wrapped cloth headband (Sash) with layered fold ridge
+    # Thin natural cloth headband (Sash) sitting flush on the brow
     hb_ctrl = [
-        {"y": 0.216, "rx": 0.145, "rz": 0.131, "x_off":  0.006},
-        {"y": 0.236, "rx": 0.150, "rz": 0.136, "x_off":  0.004},
-        {"y": 0.252, "rx": 0.144, "rz": 0.130, "x_off":  0.001},  # fold crease
-        {"y": 0.270, "rx": 0.143, "rz": 0.128, "x_off": -0.002},
+        {"y": 0.200, "rx": 0.108, "rz": 0.087, "x_off":  0.002},
+        {"y": 0.214, "rx": 0.110, "rz": 0.089, "x_off":  0.000},
+        {"y": 0.228, "rx": 0.105, "rz": 0.085, "x_off": -0.002},
     ]
-    pb.add_loft(hb_ctrl, sides=18, mat_name="Sash", smooth=True, cap_smooth=False)
+    pb.add_loft(hb_ctrl, sides=20, mat_name="Sash", smooth=True, cap_smooth=False)
 
-    # Rear headband knot + gracefully curved tails trailing -X
-    pb.add_uv_sphere(
-        radius=0.028, segs=8, rings=3, mat_name="Sash",
-        offset=(-0.144, 0.236, 0.0), scale=(0.8, 0.9, 1.1), smooth=True,
+    # Slim realistic rear headband knot & tails trailing -X
+    pb.add_box(
+        (0.016, 0.020, 0.026), "Sash",
+        offset=(-0.108, 0.212, 0.0), smooth=True, bevel=0.004,
     )
     pb.add_ribbon([
-        {"y": 0.234, "x": -0.146, "z": 0.016, "half_w": 0.018, "half_t": 0.009},
-        {"y": 0.206, "x": -0.206, "z": 0.036, "half_w": 0.024, "half_t": 0.009},
-        {"y": 0.158, "x": -0.268, "z": 0.052, "half_w": 0.014, "half_t": 0.006},
+        {"y": 0.212, "x": -0.110, "z": 0.008, "half_w": 0.011, "half_t": 0.004},
+        {"y": 0.184, "x": -0.156, "z": 0.022, "half_w": 0.013, "half_t": 0.004},
+        {"y": 0.140, "x": -0.194, "z": 0.032, "half_w": 0.010, "half_t": 0.003},
     ], mat_name="Sash", smooth=True, subdivisions=1, cross_points=6)
     pb.add_ribbon([
-        {"y": 0.226, "x": -0.146, "z": -0.016, "half_w": 0.016, "half_t": 0.008},
-        {"y": 0.186, "x": -0.196, "z": -0.036, "half_w": 0.020, "half_t": 0.008},
-        {"y": 0.130, "x": -0.244, "z": -0.048, "half_w": 0.013, "half_t": 0.005},
+        {"y": 0.208, "x": -0.110, "z": -0.008, "half_w": 0.010, "half_t": 0.004},
+        {"y": 0.174, "x": -0.148, "z": -0.020, "half_w": 0.012, "half_t": 0.0035},
+        {"y": 0.125, "x": -0.180, "z": -0.028, "half_w": 0.009, "half_t": 0.003},
     ], mat_name="Sash", smooth=True, subdivisions=1, cross_points=6)
     return pb
 
 
 def build_left_upper_arm() -> PartBuilder:
     pb = PartBuilder("LeftUpperArmMesh")
-    # Defined deltoid cap + muscular upper sleeve + thick rolled kung-fu cuff
+    # Lean athletic upper arm (r ~0.052-0.062m) with tailored kung-fu sleeve & narrow rolled cuff
+    # Slight +Z offset at deltoid bridges seamlessly into torso shoulder at z=-0.235
     ctrl = [
-        {"y": -0.295, "rx": 0.068, "rz": 0.062, "x_off": -0.002, "mat": "RobeDark"},
-        {"y": -0.268, "rx": 0.092, "rz": 0.084, "x_off":  0.002, "mat": "RobeDark"},  # rolled cuff lip
-        {"y": -0.228, "rx": 0.084, "rz": 0.076, "x_off":  0.004, "mat": "RobeDark"},
-        {"y": -0.145, "rx": 0.095, "rz": 0.084, "x_off":  0.016, "mat": "Robe"},      # bicep swell
-        {"y": -0.045, "rx": 0.098, "rz": 0.090, "x_off":  0.006, "mat": "Robe"},
-        {"y":  0.022, "rx": 0.108, "rz": 0.104, "x_off":  0.004, "mat": "Robe"},      # deltoid cap
-        {"y":  0.072, "rx": 0.058, "rz": 0.058, "x_off":  0.000, "mat": "Robe"},
+        {"y": -0.285, "rx": 0.048, "rz": 0.045, "x_off":  0.000, "z_off": 0.000, "mat": "RobeDark"},
+        {"y": -0.264, "rx": 0.060, "rz": 0.056, "x_off":  0.002, "z_off": 0.000, "mat": "RobeDark"},  # narrow rolled cuff
+        {"y": -0.234, "rx": 0.056, "rz": 0.053, "x_off":  0.002, "z_off": 0.000, "mat": "RobeDark"},
+        {"y": -0.145, "rx": 0.060, "rz": 0.056, "x_off":  0.006, "z_off": 0.002, "mat": "Robe"},      # lean sleeve
+        {"y": -0.045, "rx": 0.064, "rz": 0.060, "x_off":  0.004, "z_off": 0.006, "mat": "Robe"},
+        {"y":  0.018, "rx": 0.072, "rz": 0.068, "x_off":  0.002, "z_off": 0.016, "mat": "Robe"},      # deltoid cap
+        {"y":  0.056, "rx": 0.046, "rz": 0.048, "x_off":  0.000, "z_off": 0.024, "mat": "Robe"},
     ]
     pb.add_loft(subdivide_rings(ctrl, 1), sides=16, mat_name="Robe", smooth=True, cap_smooth=False)
     return pb
@@ -1099,72 +1140,72 @@ def build_left_upper_arm() -> PartBuilder:
 def build_left_forearm() -> PartBuilder:
     pb = PartBuilder("LeftForearmMesh")
 
-    # Muscular tapered forearm (Skin) y = +0.02 .. -0.255
+    # Lean tapered forearm (r ~0.044m down to 0.029m wrist)
     fore_ctrl = [
-        {"y": -0.255, "rx": 0.048, "rz": 0.043, "x_off":  0.000},
-        {"y": -0.185, "rx": 0.058, "rz": 0.053, "x_off":  0.003},
-        {"y": -0.110, "rx": 0.072, "rz": 0.065, "x_off":  0.008},
-        {"y": -0.042, "rx": 0.078, "rz": 0.072, "x_off":  0.008},
-        {"y":  0.020, "rx": 0.064, "rz": 0.060, "x_off": -0.004},
+        {"y": -0.252, "rx": 0.030, "rz": 0.029, "x_off":  0.000},  # wrist
+        {"y": -0.185, "rx": 0.035, "rz": 0.033, "x_off":  0.001},
+        {"y": -0.115, "rx": 0.042, "rz": 0.039, "x_off":  0.003},
+        {"y": -0.042, "rx": 0.046, "rz": 0.043, "x_off":  0.003},
+        {"y":  0.018, "rx": 0.041, "rz": 0.039, "x_off": -0.002},
     ]
     pb.add_loft(subdivide_rings(fore_ctrl, 1), sides=14, mat_name="Skin", smooth=True)
 
-    # Overlapping diagonal cloth wrist wraps (Cream) + crimson sash tie (Sash)
+    # Subtle cloth wrist wrap (Cream) + slim tie band (Sash)
     pb.add_loft([
-        {"y": -0.252, "rx": 0.054, "rz": 0.049, "x_off": 0.000},
-        {"y": -0.155, "rx": 0.068, "rz": 0.062, "x_off": 0.005},
+        {"y": -0.246, "rx": 0.033, "rz": 0.032, "x_off": 0.000},
+        {"y": -0.172, "rx": 0.040, "rz": 0.037, "x_off": 0.002},
     ], sides=14, mat_name="Cream", smooth=True, cap_smooth=False)
     pb.add_helical_wrap(
-        y_start=-0.246, y_end=-0.160, r_start=0.055, r_end=0.068,
-        turns=2.5, cord_r=0.007, steps=12, sides=4, mat_name="Cream",
-        offset=(0.003, 0.0, 0.0), rz_scale=0.92,
+        y_start=-0.242, y_end=-0.176, r_start=0.034, r_end=0.040,
+        turns=2.5, cord_r=0.0035, steps=14, sides=4, mat_name="Cream",
+        offset=(0.001, 0.0, 0.0), rz_scale=0.94,
     )
     pb.add_loft([
-        {"y": -0.244, "rx": 0.059, "rz": 0.054, "x_off": 0.000},
-        {"y": -0.218, "rx": 0.063, "rz": 0.058, "x_off": 0.001},
+        {"y": -0.242, "rx": 0.035, "rz": 0.034, "x_off": 0.000},
+        {"y": -0.226, "rx": 0.037, "rz": 0.036, "x_off": 0.001},
     ], sides=14, mat_name="Sash", smooth=True, cap_smooth=False)
 
-    # Sculpted anatomical clenched fist: palm pad + 4 curled finger/knuckle ridges + tucked thumb
+    # Realistic proportional clenched fist (~0.042m wide across Z, articulated knuckles & thumb)
     pb.add_loft([
-        {"y": -0.342, "rx": 0.040, "rz": 0.036, "x_off": 0.006},
-        {"y": -0.305, "rx": 0.052, "rz": 0.048, "x_off": 0.010},
-        {"y": -0.250, "rx": 0.044, "rz": 0.040, "x_off": 0.000},
-    ], sides=10, mat_name="Skin", offset=(0.004, 0.0, 0.0), smooth=True)
+        {"y": -0.326, "rx": 0.025, "rz": 0.020, "x_off": 0.004},
+        {"y": -0.296, "rx": 0.032, "rz": 0.023, "x_off": 0.006},
+        {"y": -0.250, "rx": 0.029, "rz": 0.021, "x_off": 0.000},
+    ], sides=10, mat_name="Skin", offset=(0.002, 0.0, 0.0), smooth=True)
 
-    # 4 distinct curled finger/knuckle ridges along the front (+X) of the fist
-    for i, fz in enumerate((-0.032, -0.011, 0.011, 0.032)):
-        flen = 0.022 if i in (1, 2) else 0.019
+    # 4 articulated curled finger/knuckle ridges along +X
+    for i, fz in enumerate((-0.0155, -0.0052, 0.0052, 0.0155)):
+        flen = 0.015 if i in (1, 2) else 0.013
         pb.add_box(
-            (0.030, flen, 0.019), "Skin",
-            offset=(0.052, -0.312 + (1.5 - abs(i - 1.5)) * 0.002, fz),
-            rot_deg=(0.0, 0.0, -8.0), smooth=True, bevel=0.0,
+            (0.018, flen, 0.0095), "Skin",
+            offset=(0.032, -0.304 + (1.5 - abs(i - 1.5)) * 0.002, fz),
+            rot_deg=(0.0, 0.0, -8.0), smooth=True, bevel=0.002,
         )
 
-    # Tucked thumb crossing over the curled fingers
+    # Realistic tucked thumb crossing curled fingers
     pb.add_loft([
-        {"y": -0.024, "rx": 0.017, "rz": 0.015, "x_off":  0.004},
-        {"y":  0.000, "rx": 0.019, "rz": 0.017, "x_off":  0.006},
-        {"y":  0.024, "rx": 0.015, "rz": 0.014, "x_off": -0.002},
-    ], sides=6, mat_name="Skin", offset=(0.048, -0.290, 0.030), rot_deg=(28.0, 0.0, -34.0), smooth=True)
+        {"y": -0.018, "rx": 0.009, "rz": 0.008, "x_off":  0.002},
+        {"y":  0.000, "rx": 0.010, "rz": 0.009, "x_off":  0.003},
+        {"y":  0.018, "rx": 0.008, "rz": 0.007, "x_off": -0.001},
+    ], sides=6, mat_name="Skin", offset=(0.031, -0.285, 0.015), rot_deg=(28.0, 0.0, -34.0), smooth=True)
     return pb
 
 
 def build_left_thigh() -> PartBuilder:
     pb = PartBuilder("LeftThighMesh")
 
-    # Flowing baggy pleated kung-fu trousers gathered tightly above the knee
-    def leg_pleat(gx, gy, gz, angle, r_idx):
-        t = math.sin(max(0.0, min(1.0, (0.040 - gy) / 0.460)) * math.pi)
-        amp = 0.014 * t
-        wave = math.cos(angle * 5.0) * amp + math.sin(angle * 10.0) * (amp * 0.25)
+    # Straight-tapered relaxed martial arts trousers (r ~0.088-0.105m — NO ballooning!)
+    def leg_drape(gx, gy, gz, angle, r_idx):
+        t = math.sin(max(0.0, min(1.0, (0.035 - gy) / 0.455)) * math.pi)
+        amp = 0.0045 * t
+        wave = math.cos(angle * 5.0) * amp + math.sin(angle * 9.0) * (amp * 0.25)
         return (gx + math.cos(angle) * wave, gy, gz + math.sin(angle) * wave)
 
     thigh_ctrl = [
-        {"y": -0.420, "rx": 0.092, "rz": 0.086, "x_off": 0.000},  # knee gather
-        {"y": -0.345, "rx": 0.148, "rz": 0.136, "x_off": 0.006},  # baggy puff
-        {"y": -0.235, "rx": 0.168, "rz": 0.156, "x_off": 0.012},
-        {"y": -0.105, "rx": 0.160, "rz": 0.148, "x_off": 0.010},
-        {"y":  0.040, "rx": 0.132, "rz": 0.128, "x_off": 0.000},
+        {"y": -0.415, "rx": 0.068, "rz": 0.064, "x_off": 0.000},  # neat gather at knee
+        {"y": -0.340, "rx": 0.088, "rz": 0.084, "x_off": 0.003},
+        {"y": -0.220, "rx": 0.098, "rz": 0.093, "x_off": 0.005},
+        {"y": -0.095, "rx": 0.105, "rz": 0.098, "x_off": 0.004},
+        {"y":  0.035, "rx": 0.102, "rz": 0.096, "x_off": 0.000},
     ]
     pb.add_loft(
         subdivide_rings(thigh_ctrl, 1),
@@ -1172,7 +1213,7 @@ def build_left_thigh() -> PartBuilder:
         mat_name="Robe",
         smooth=True,
         cap_smooth=False,
-        mod_fn=leg_pleat,
+        mod_fn=leg_drape,
     )
     return pb
 
@@ -1180,43 +1221,43 @@ def build_left_thigh() -> PartBuilder:
 def build_left_shin() -> PartBuilder:
     pb = PartBuilder("LeftShinMesh")
 
-    # Athletic calf silhouette wrapped in cream puttee cloth
+    # Slim realistic cloth shin wraps / puttees (Cream, r ~0.042m ankle to 0.058m calf)
     calf_ctrl = [
-        {"y": -0.365, "rx": 0.062, "rz": 0.058, "x_off":  0.000},
-        {"y": -0.270, "rx": 0.076, "rz": 0.070, "x_off": -0.006},
-        {"y": -0.175, "rx": 0.096, "rz": 0.088, "x_off": -0.014},
-        {"y": -0.095, "rx": 0.106, "rz": 0.096, "x_off": -0.018},  # calf swell
-        {"y": -0.020, "rx": 0.096, "rz": 0.090, "x_off":  0.002},
-        {"y":  0.032, "rx": 0.090, "rz": 0.086, "x_off":  0.008},
+        {"y": -0.375, "rx": 0.043, "rz": 0.040, "x_off":  0.000},  # ankle
+        {"y": -0.280, "rx": 0.048, "rz": 0.044, "x_off": -0.003},
+        {"y": -0.180, "rx": 0.057, "rz": 0.052, "x_off": -0.008},
+        {"y": -0.100, "rx": 0.062, "rz": 0.056, "x_off": -0.009},  # natural calf contour
+        {"y": -0.020, "rx": 0.060, "rz": 0.056, "x_off":  0.001},
+        {"y":  0.030, "rx": 0.062, "rz": 0.058, "x_off":  0.003},
     ]
-    pb.add_loft(subdivide_rings(calf_ctrl, 1), sides=14, mat_name="Cream", smooth=True, cap_smooth=False)
+    pb.add_loft(subdivide_rings(calf_ctrl, 1), sides=16, mat_name="Cream", smooth=True, cap_smooth=False)
 
-    # Diagonal layered puttee criss-cross wrap strips (RobeDark)
+    # Subtle diagonal puttee tie bands (RobeDark)
     for y_pos, rx, rz, tilt in [
-        (-0.12, 0.105, 0.096,  10.0),
-        (-0.19, 0.096, 0.088, -10.0),
-        (-0.26, 0.080, 0.074,   9.0),
+        (-0.125, 0.061, 0.056,  8.0),
+        (-0.205, 0.055, 0.050, -8.0),
+        (-0.285, 0.049, 0.045,  7.0),
     ]:
         pb.add_loft([
-            {"y": -0.014, "rx": rx, "rz": rz},
-            {"y":  0.014, "rx": rx + 0.003, "rz": rz + 0.003},
-        ], sides=12, mat_name="RobeDark", offset=(-0.010, y_pos, 0.0), rot_deg=(tilt, 0.0, 0.0), smooth=True, cap_smooth=False)
+            {"y": -0.010, "rx": rx, "rz": rz},
+            {"y":  0.010, "rx": rx + 0.002, "rz": rz + 0.002},
+        ], sides=14, mat_name="RobeDark", offset=(-0.006, y_pos, 0.0), rot_deg=(tilt, 0.0, 0.0), smooth=True, cap_smooth=False)
 
-    # Crimson ankle tie (Sash)
+    # Slim crimson ankle tie (Sash)
     pb.add_loft([
-        {"y": -0.358, "rx": 0.068, "rz": 0.064, "x_off":  0.000},
-        {"y": -0.292, "rx": 0.080, "rz": 0.074, "x_off": -0.004},
-    ], sides=12, mat_name="Sash", smooth=True, cap_smooth=False)
+        {"y": -0.365, "rx": 0.046, "rz": 0.043, "x_off":  0.000},
+        {"y": -0.335, "rx": 0.049, "rz": 0.046, "x_off": -0.002},
+    ], sides=14, mat_name="Sash", smooth=True, cap_smooth=False)
 
-    # Sleek curved Chinese kung-fu cloth shoe (Shoe + Cream white sole trim) pointing +X
+    # Low-profile traditional black canvas kung-fu shoes (~0.26m long, ~0.065m tall, thin 0.010m off-white sole)
     shoe_ctrl = [
-        {"y": -0.440, "rx": 0.144, "rz": 0.064, "x_off": 0.072, "mat": "Cream"},  # crisp white sole trim
-        {"y": -0.422, "rx": 0.145, "rz": 0.067, "x_off": 0.074, "mat": "Shoe"},
-        {"y": -0.398, "rx": 0.126, "rz": 0.066, "x_off": 0.056, "mat": "Shoe"},   # rounded toe vamp
-        {"y": -0.376, "rx": 0.092, "rz": 0.062, "x_off": 0.028, "mat": "Shoe"},
-        {"y": -0.355, "rx": 0.068, "rz": 0.056, "x_off": 0.005, "mat": "Shoe"},
+        {"y": -0.440, "rx": 0.130, "rz": 0.048, "x_off": 0.062, "mat": "Cream"},  # 0.010m off-white sole
+        {"y": -0.430, "rx": 0.130, "rz": 0.049, "x_off": 0.062, "mat": "Shoe"},
+        {"y": -0.412, "rx": 0.118, "rz": 0.048, "x_off": 0.052, "mat": "Shoe"},   # sleek vamp
+        {"y": -0.392, "rx": 0.088, "rz": 0.045, "x_off": 0.028, "mat": "Shoe"},
+        {"y": -0.375, "rx": 0.052, "rz": 0.042, "x_off": 0.004, "mat": "Shoe"},
     ]
-    pb.add_loft(shoe_ctrl, sides=14, mat_name="Shoe", smooth=True, cap_smooth=False)
+    pb.add_loft(shoe_ctrl, sides=16, mat_name="Shoe", smooth=True, cap_smooth=False)
     return pb
 
 
@@ -1258,60 +1299,52 @@ def build_monk_parts() -> list:
 
 # ---------------------------------------------------------------------------
 # Weapon Models (origin = hand grip center, extending along Godot +Y)
+# Grounded Real-World Proportions (Shenmue II Realism)
 # ---------------------------------------------------------------------------
 def build_bo_staff() -> bpy.types.Object:
     pb = PartBuilder("BoStaffMesh")
 
-    # Smooth 16-sided subtly tapered ironwood shaft (y = -0.80 .. +1.30)
+    # Slender waxwood staff (r = 0.016m, L = 1.90m: y = -0.80 .. +1.10)
     shaft_ctrl = [
-        {"y": -0.79, "rx": 0.025, "rz": 0.025},
-        {"y": -0.50, "rx": 0.028, "rz": 0.028},
-        {"y": -0.15, "rx": 0.029, "rz": 0.029},
-        {"y":  0.15, "rx": 0.029, "rz": 0.029},
-        {"y":  0.70, "rx": 0.028, "rz": 0.028},
-        {"y":  1.29, "rx": 0.025, "rz": 0.025},
+        {"y": -0.80, "rx": 0.0145, "rz": 0.0145},
+        {"y": -0.45, "rx": 0.0158, "rz": 0.0158},
+        {"y":  0.00, "rx": 0.0162, "rz": 0.0162},
+        {"y":  0.55, "rx": 0.0158, "rz": 0.0158},
+        {"y":  1.10, "rx": 0.0145, "rz": 0.0145},
     ]
     pb.add_loft(shaft_ctrl, sides=16, mat_name="Wood", smooth=True, cap_smooth=False)
 
-    # Raised spiral cord grip wrap (Grip) over inner sleeve
+    # Subtle dark cotton grip wrap (Grip)
     pb.add_loft([
-        {"y": -0.135, "rx": 0.031, "rz": 0.031},
-        {"y":  0.135, "rx": 0.031, "rz": 0.031},
+        {"y": -0.145, "rx": 0.0172, "rz": 0.0172},
+        {"y":  0.145, "rx": 0.0172, "rz": 0.0172},
     ], sides=14, mat_name="Grip", smooth=True, cap_smooth=False)
     pb.add_helical_wrap(
-        y_start=-0.128, y_end=0.128, r_start=0.032, r_end=0.032,
-        turns=6.0, cord_r=0.0055, steps=30, sides=5, mat_name="Grip",
+        y_start=-0.140, y_end=0.140, r_start=0.0176, r_end=0.0176,
+        turns=7.5, cord_r=0.0028, steps=36, sides=5, mat_name="Grip",
     )
 
-    # Turned ribbed bronze collars framing grip
-    for yc in (-0.145, 0.145):
+    # Understated aged brass collars framing grip
+    for yc in (-0.152, 0.152):
         pb.add_loft([
-            {"y": yc - 0.022, "rx": 0.033, "rz": 0.033},
-            {"y": yc - 0.010, "rx": 0.038, "rz": 0.038},
-            {"y": yc,         "rx": 0.035, "rz": 0.035},
-            {"y": yc + 0.010, "rx": 0.038, "rz": 0.038},
-            {"y": yc + 0.022, "rx": 0.033, "rz": 0.033},
+            {"y": yc - 0.012, "rx": 0.0182, "rz": 0.0182},
+            {"y": yc,         "rx": 0.0196, "rz": 0.0196},
+            {"y": yc + 0.012, "rx": 0.0182, "rz": 0.0182},
         ], sides=16, mat_name="Gold", smooth=True, cap_smooth=False)
 
-    # Decorative turned bronze/gold endcaps
+    # Understated aged brass endcaps
     pb.add_loft([
-        {"y": 1.16, "rx": 0.029, "rz": 0.029},
-        {"y": 1.18, "rx": 0.035, "rz": 0.035},
-        {"y": 1.21, "rx": 0.032, "rz": 0.032},
-        {"y": 1.25, "rx": 0.036, "rz": 0.036},
-        {"y": 1.30, "rx": 0.033, "rz": 0.033},
-        {"y": 1.33, "rx": 0.024, "rz": 0.024},
-        {"y": 1.345, "rx": 0.010, "rz": 0.010},
+        {"y": 1.03, "rx": 0.0158, "rz": 0.0158},
+        {"y": 1.05, "rx": 0.0176, "rz": 0.0176},
+        {"y": 1.10, "rx": 0.0168, "rz": 0.0168},
+        {"y": 1.115, "rx": 0.0110, "rz": 0.0110},
     ], sides=16, mat_name="Gold", smooth=True, cap_smooth=False)
 
     pb.add_loft([
-        {"y": -0.845, "rx": 0.010, "rz": 0.010},
-        {"y": -0.83, "rx": 0.024, "rz": 0.024},
-        {"y": -0.80, "rx": 0.033, "rz": 0.033},
-        {"y": -0.75, "rx": 0.036, "rz": 0.036},
-        {"y": -0.71, "rx": 0.032, "rz": 0.032},
-        {"y": -0.68, "rx": 0.035, "rz": 0.035},
-        {"y": -0.66, "rx": 0.029, "rz": 0.029},
+        {"y": -0.815, "rx": 0.0110, "rz": 0.0110},
+        {"y": -0.80, "rx": 0.0168, "rz": 0.0168},
+        {"y": -0.75, "rx": 0.0176, "rz": 0.0176},
+        {"y": -0.73, "rx": 0.0158, "rz": 0.0158},
     ], sides=16, mat_name="Gold", smooth=True, cap_smooth=False)
 
     return pb.build_object()
@@ -1320,56 +1353,55 @@ def build_bo_staff() -> bpy.types.Object:
 def build_dao_saber() -> bpy.types.Object:
     pb = PartBuilder("DaoSaberMesh")
 
-    # Oval wooden hilt core + ribbed spiral grip wrap
+    # Slim oval wooden hilt + worn cord wrap
     pb.add_loft([
-        {"y": -0.175, "rx": 0.022, "rz": 0.018},
-        {"y": -0.100, "rx": 0.024, "rz": 0.020},
-        {"y": -0.020, "rx": 0.025, "rz": 0.021},
-        {"y":  0.050, "rx": 0.023, "rz": 0.019},
+        {"y": -0.155, "rx": 0.016, "rz": 0.012},
+        {"y": -0.090, "rx": 0.0175, "rz": 0.013},
+        {"y": -0.020, "rx": 0.018, "rz": 0.0135},
+        {"y":  0.048, "rx": 0.0165, "rz": 0.0125},
     ], sides=12, mat_name="Wood", smooth=True, cap_smooth=False)
     pb.add_helical_wrap(
-        y_start=-0.160, y_end=0.038, r_start=0.024, r_end=0.025,
-        turns=5.5, cord_r=0.0045, steps=26, sides=5, mat_name="Grip", rz_scale=0.84,
+        y_start=-0.146, y_end=0.040, r_start=0.017, r_end=0.018,
+        turns=6.5, cord_r=0.0028, steps=30, sides=5, mat_name="Grip", rz_scale=0.78,
     )
 
-    # Brass collar & smooth torus ring pommel
+    # Understated brass collar & ring pommel
     pb.add_loft([
-        {"y": -0.202, "rx": 0.029, "rz": 0.025},
-        {"y": -0.184, "rx": 0.031, "rz": 0.027},
-        {"y": -0.165, "rx": 0.026, "rz": 0.022},
+        {"y": -0.175, "rx": 0.019, "rz": 0.015},
+        {"y": -0.160, "rx": 0.021, "rz": 0.016},
+        {"y": -0.148, "rx": 0.018, "rz": 0.014},
     ], sides=14, mat_name="Gold", smooth=True, cap_smooth=False)
     pb.add_torus_ring(
-        major_r=0.034, minor_r=0.009, major_seg=14, minor_seg=7,
-        mat_name="Gold", offset=(0.0, -0.230, 0.0), smooth=True,
+        major_r=0.022, minor_r=0.0055, major_seg=14, minor_seg=7,
+        mat_name="Gold", offset=(0.0, -0.194, 0.0), smooth=True,
     )
 
-    # Multi-strand flowing crimson silk tassel
-    pb.add_uv_sphere(radius=0.018, segs=8, rings=4, mat_name="Tassel", offset=(0.0, -0.258, 0.0), smooth=True)
-    for tz, tx_off, drop in [(-0.010, -0.006, 0.0), (0.0, 0.0, -0.025), (0.010, -0.004, 0.008)]:
+    # Understated slim crimson tassel
+    pb.add_uv_sphere(radius=0.011, segs=8, rings=4, mat_name="Tassel", offset=(0.0, -0.212, 0.0), smooth=True)
+    for tz, tx_off, drop in [(-0.006, -0.003, 0.0), (0.0, 0.0, -0.018), (0.006, -0.002, 0.006)]:
         pb.add_ribbon([
-            {"y": -0.262, "x":  0.000 + tx_off, "z": tz,        "half_w": 0.010, "half_t": 0.009},
-            {"y": -0.350, "x": -0.030 + tx_off, "z": tz * 1.6,  "half_w": 0.014, "half_t": 0.010},
-            {"y": -0.465 + drop, "x": -0.072 + tx_off, "z": tz * 2.1, "half_w": 0.008, "half_t": 0.006},
+            {"y": -0.214, "x":  0.000 + tx_off, "z": tz,        "half_w": 0.006, "half_t": 0.005},
+            {"y": -0.280, "x": -0.018 + tx_off, "z": tz * 1.4,  "half_w": 0.008, "half_t": 0.005},
+            {"y": -0.365 + drop, "x": -0.044 + tx_off, "z": tz * 1.8, "half_w": 0.005, "half_t": 0.003},
         ], mat_name="Tassel", smooth=True, subdivisions=2, cross_points=6)
 
-    # Ornate cupped brass disc guard with rim lip
+    # Slim realistic cupped brass disc guard
     pb.add_loft([
-        {"y": 0.044, "rx": 0.056, "rz": 0.048},
-        {"y": 0.056, "rx": 0.072, "rz": 0.062},
-        {"y": 0.066, "rx": 0.076, "rz": 0.066},  # outer flared lip
-        {"y": 0.078, "rx": 0.070, "rz": 0.060},
-        {"y": 0.072, "rx": 0.048, "rz": 0.036},
-        {"y": 0.064, "rx": 0.036, "rz": 0.024},
+        {"y": 0.044, "rx": 0.036, "rz": 0.030},
+        {"y": 0.052, "rx": 0.048, "rz": 0.040},
+        {"y": 0.059, "rx": 0.050, "rz": 0.042},
+        {"y": 0.065, "rx": 0.046, "rz": 0.038},
+        {"y": 0.061, "rx": 0.028, "rz": 0.018},
     ], sides=16, mat_name="Gold", smooth=True, cap_smooth=False)
 
-    # Smooth curved beveled single-edged broadsword blade with fuller groove
+    # Realistic slim single-edged Dao blade (~0.006m spine thickness -> z_half_spine=0.003m)
     pb.add_beveled_blade([
-        {"y": 0.072, "x_spine": -0.028, "x_bevel": 0.014, "x_edge": 0.034, "z_half_spine": 0.010, "z_half_bevel": 0.007},
-        {"y": 0.240, "x_spine": -0.024, "x_bevel": 0.022, "x_edge": 0.046, "z_half_spine": 0.009, "z_half_bevel": 0.007},
-        {"y": 0.440, "x_spine": -0.004, "x_bevel": 0.048, "x_edge": 0.076, "z_half_spine": 0.008, "z_half_bevel": 0.006},
-        {"y": 0.640, "x_spine":  0.036, "x_bevel": 0.092, "x_edge": 0.126, "z_half_spine": 0.007, "z_half_bevel": 0.005},
-        {"y": 0.790, "x_spine":  0.088, "x_bevel": 0.134, "x_edge": 0.164, "z_half_spine": 0.005, "z_half_bevel": 0.004},
-        {"y": 0.895, "x_spine":  0.146, "x_bevel": 0.156, "x_edge": 0.166, "z_half_spine": 0.002, "z_half_bevel": 0.002},
+        {"y": 0.062, "x_spine": -0.019, "x_bevel": 0.010, "x_edge": 0.022, "z_half_spine": 0.0032, "z_half_bevel": 0.0022},
+        {"y": 0.220, "x_spine": -0.017, "x_bevel": 0.014, "x_edge": 0.028, "z_half_spine": 0.0030, "z_half_bevel": 0.0021},
+        {"y": 0.420, "x_spine": -0.005, "x_bevel": 0.028, "x_edge": 0.046, "z_half_spine": 0.0026, "z_half_bevel": 0.0018},
+        {"y": 0.610, "x_spine":  0.020, "x_bevel": 0.056, "x_edge": 0.078, "z_half_spine": 0.0022, "z_half_bevel": 0.0015},
+        {"y": 0.745, "x_spine":  0.056, "x_bevel": 0.088, "x_edge": 0.108, "z_half_spine": 0.0016, "z_half_bevel": 0.0011},
+        {"y": 0.825, "x_spine":  0.098, "x_bevel": 0.106, "x_edge": 0.114, "z_half_spine": 0.0010, "z_half_bevel": 0.0008},
     ], flat_mat="Steel", edge_mat="Edge", spine_mat="Gold", subdivisions=2, fuller=True)
 
     return pb.build_object()
@@ -1378,80 +1410,80 @@ def build_dao_saber() -> bpy.types.Object:
 def build_guandao() -> bpy.types.Object:
     pb = PartBuilder("GuanDaoMesh")
 
-    # Heavy turned lacquered polearm shaft (y = -0.68 .. +1.22)
+    # Balanced hardwood polearm shaft (r = 0.018m, y = -0.68 .. +1.20)
     pb.add_loft([
-        {"y": -0.68, "rx": 0.033, "rz": 0.033},
-        {"y": -0.35, "rx": 0.031, "rz": 0.031},
-        {"y":  0.00, "rx": 0.032, "rz": 0.032},
-        {"y":  0.55, "rx": 0.031, "rz": 0.031},
-        {"y":  1.05, "rx": 0.033, "rz": 0.033},
-        {"y":  1.22, "rx": 0.034, "rz": 0.034},
+        {"y": -0.68, "rx": 0.018, "rz": 0.018},
+        {"y": -0.35, "rx": 0.0175, "rz": 0.0175},
+        {"y":  0.00, "rx": 0.018, "rz": 0.018},
+        {"y":  0.55, "rx": 0.0178, "rz": 0.0178},
+        {"y":  1.05, "rx": 0.0185, "rz": 0.0185},
+        {"y":  1.20, "rx": 0.0195, "rz": 0.0195},
     ], sides=14, mat_name="Wood", smooth=True, cap_smooth=False)
 
-    # Rear multi-faceted bronze counterweight collar + steel spike
+    # Rear bronze counterweight collar + steel spike
     pb.add_loft([
-        {"y": -0.76, "rx": 0.036, "rz": 0.036},
-        {"y": -0.72, "rx": 0.046, "rz": 0.046},
-        {"y": -0.68, "rx": 0.042, "rz": 0.042},
-        {"y": -0.64, "rx": 0.037, "rz": 0.037},
+        {"y": -0.74, "rx": 0.020, "rz": 0.020},
+        {"y": -0.71, "rx": 0.026, "rz": 0.026},
+        {"y": -0.68, "rx": 0.024, "rz": 0.024},
+        {"y": -0.64, "rx": 0.020, "rz": 0.020},
     ], sides=14, mat_name="Gold", smooth=True, cap_smooth=False)
     pb.add_loft([
-        {"y": -0.95, "rx": 0.003, "rz": 0.003},
-        {"y": -0.87, "rx": 0.016, "rz": 0.016},
-        {"y": -0.80, "rx": 0.028, "rz": 0.028},
-        {"y": -0.75, "rx": 0.035, "rz": 0.035},
+        {"y": -0.88, "rx": 0.002, "rz": 0.002},
+        {"y": -0.82, "rx": 0.010, "rz": 0.010},
+        {"y": -0.76, "rx": 0.017, "rz": 0.017},
+        {"y": -0.73, "rx": 0.020, "rz": 0.020},
     ], sides=8, mat_name="Steel", smooth=False)
 
-    # Sculpted bronze dragon-head collar (Gold) with snout, jaw, horns & crest
+    # Sculpted dark bronze dragon-head collar (sleek realistic proportions)
     pb.add_loft([
-        {"y": 1.14, "rx": 0.042, "rz": 0.038},
-        {"y": 1.20, "rx": 0.064, "rz": 0.052, "x_off":  0.008},
-        {"y": 1.27, "rx": 0.078, "rz": 0.048, "x_off":  0.022},
-        {"y": 1.32, "rx": 0.066, "rz": 0.038, "x_off":  0.034},
-        {"y": 1.35, "rx": 0.048, "rz": 0.028, "x_off":  0.042},
+        {"y": 1.14, "rx": 0.024, "rz": 0.022},
+        {"y": 1.19, "rx": 0.038, "rz": 0.029, "x_off":  0.005},
+        {"y": 1.25, "rx": 0.048, "rz": 0.027, "x_off":  0.012},
+        {"y": 1.30, "rx": 0.040, "rz": 0.022, "x_off":  0.020},
+        {"y": 1.33, "rx": 0.028, "rz": 0.016, "x_off":  0.024},
     ], sides=14, mat_name="Gold", smooth=True, cap_smooth=False)
     # Dragon lower snout lip
-    pb.add_box((0.054, 0.055, 0.034), "Gold", offset=(0.060, 1.31, 0.0), rot_deg=(0.0, 0.0, 18.0), smooth=True, bevel=0.006)
+    pb.add_box((0.034, 0.034, 0.020), "Gold", offset=(0.036, 1.29, 0.0), rot_deg=(0.0, 0.0, 18.0), smooth=True, bevel=0.004)
     # Dragon swept-back horns
     for side in (-1.0, 1.0):
         pb.add_loft([
-            {"y": -0.045, "rx": 0.014, "rz": 0.012},
-            {"y":  0.000, "rx": 0.010, "rz": 0.009},
-            {"y":  0.045, "rx": 0.004, "rz": 0.004},
-        ], sides=6, mat_name="Gold", offset=(-0.038, 1.29, side * 0.042), rot_deg=(side * 24.0, 0.0, -48.0), smooth=True)
+            {"y": -0.028, "rx": 0.008, "rz": 0.007},
+            {"y":  0.000, "rx": 0.006, "rz": 0.005},
+            {"y":  0.028, "rx": 0.0025, "rz": 0.0025},
+        ], sides=6, mat_name="Gold", offset=(-0.022, 1.27, side * 0.024), rot_deg=(side * 22.0, 0.0, -48.0), smooth=True)
     # Dragon dorsal crest
-    pb.add_box((0.15, 0.072, 0.036), "Gold", offset=(-0.056, 1.26, 0.0), rot_deg=(0.0, 0.0, -18.0), smooth=True, bevel=0.006)
+    pb.add_box((0.088, 0.042, 0.020), "Gold", offset=(-0.032, 1.25, 0.0), rot_deg=(0.0, 0.0, -18.0), smooth=True, bevel=0.004)
 
-    # Multi-strand flowing crimson tassel beneath dragon mouth
-    pb.add_uv_sphere(radius=0.022, segs=8, rings=4, mat_name="Tassel", offset=(-0.054, 1.195, 0.0), smooth=True)
-    for tz, drop in [(-0.014, 0.01), (0.0, -0.025), (0.014, 0.008)]:
+    # Understated crimson tassel beneath dragon mouth
+    pb.add_uv_sphere(radius=0.013, segs=8, rings=4, mat_name="Tassel", offset=(-0.034, 1.195, 0.0), smooth=True)
+    for tz, drop in [(-0.008, 0.008), (0.0, -0.018), (0.008, 0.006)]:
         pb.add_ribbon([
-            {"y": 1.19, "x": -0.056, "z": tz,       "half_w": 0.013, "half_t": 0.011},
-            {"y": 1.06, "x": -0.098, "z": tz * 1.5, "half_w": 0.018, "half_t": 0.013},
-            {"y": 0.89 + drop, "x": -0.150, "z": tz * 2.0, "half_w": 0.010, "half_t": 0.007},
+            {"y": 1.19, "x": -0.036, "z": tz,       "half_w": 0.008, "half_t": 0.006},
+            {"y": 1.08, "x": -0.062, "z": tz * 1.4, "half_w": 0.011, "half_t": 0.007},
+            {"y": 0.94 + drop, "x": -0.095, "z": tz * 1.8, "half_w": 0.006, "half_t": 0.004},
         ], mat_name="Tassel", smooth=True, subdivisions=2, cross_points=6)
 
-    # Sweeping heavy crescent Guan Dao blade with beveled steel edge & fuller
+    # Slim realistic curved crescent Guan Dao blade with beveled steel edge & fuller
     pb.add_beveled_blade([
-        {"y": 1.31, "x_spine": -0.036, "x_bevel": 0.050, "x_edge": 0.088, "z_half_spine": 0.015, "z_half_bevel": 0.010},
-        {"y": 1.48, "x_spine": -0.038, "x_bevel": 0.096, "x_edge": 0.148, "z_half_spine": 0.014, "z_half_bevel": 0.010},
-        {"y": 1.68, "x_spine": -0.020, "x_bevel": 0.148, "x_edge": 0.214, "z_half_spine": 0.012, "z_half_bevel": 0.009},
-        {"y": 1.88, "x_spine":  0.024, "x_bevel": 0.168, "x_edge": 0.228, "z_half_spine": 0.010, "z_half_bevel": 0.007},
-        {"y": 2.04, "x_spine":  0.096, "x_bevel": 0.164, "x_edge": 0.202, "z_half_spine": 0.007, "z_half_bevel": 0.005},
-        {"y": 2.15, "x_spine":  0.168, "x_bevel": 0.178, "x_edge": 0.188, "z_half_spine": 0.003, "z_half_bevel": 0.002},
+        {"y": 1.29, "x_spine": -0.020, "x_bevel": 0.032, "x_edge": 0.056, "z_half_spine": 0.0048, "z_half_bevel": 0.0032},
+        {"y": 1.46, "x_spine": -0.022, "x_bevel": 0.062, "x_edge": 0.098, "z_half_spine": 0.0045, "z_half_bevel": 0.0030},
+        {"y": 1.66, "x_spine": -0.010, "x_bevel": 0.098, "x_edge": 0.142, "z_half_spine": 0.0040, "z_half_bevel": 0.0026},
+        {"y": 1.86, "x_spine":  0.018, "x_bevel": 0.112, "x_edge": 0.152, "z_half_spine": 0.0034, "z_half_bevel": 0.0022},
+        {"y": 2.02, "x_spine":  0.068, "x_bevel": 0.112, "x_edge": 0.138, "z_half_spine": 0.0026, "z_half_bevel": 0.0018},
+        {"y": 2.13, "x_spine":  0.118, "x_bevel": 0.125, "x_edge": 0.132, "z_half_spine": 0.0016, "z_half_bevel": 0.0012},
     ], flat_mat="Steel", edge_mat="Edge", spine_mat="Gold", subdivisions=2, fuller=True)
 
-    # Jade inlay strip hugging the blade spine
+    # Slim jade inlay strip hugging the blade spine
     jade_ctrl = [
-        {"y": 1.36, "rx": 0.022, "rz": 0.016, "x_off": -0.018},
-        {"y": 1.56, "rx": 0.028, "rz": 0.016, "x_off": -0.014},
-        {"y": 1.76, "rx": 0.026, "rz": 0.015, "x_off":  0.012},
-        {"y": 1.94, "rx": 0.018, "rz": 0.012, "x_off":  0.056},
+        {"y": 1.35, "rx": 0.012, "rz": 0.006, "x_off": -0.010},
+        {"y": 1.56, "rx": 0.016, "rz": 0.006, "x_off": -0.007},
+        {"y": 1.76, "rx": 0.015, "rz": 0.005, "x_off":  0.010},
+        {"y": 1.93, "rx": 0.011, "rz": 0.004, "x_off":  0.040},
     ]
     pb.add_loft(subdivide_rings(jade_ctrl, 1), sides=10, mat_name="Jade", smooth=True, cap_smooth=False)
 
-    # Dorsal hook on back of blade
-    pb.add_box((0.094, 0.042, 0.022), "Gold", offset=(-0.060, 1.70, 0.0), rot_deg=(0.0, 0.0, 28.0), smooth=True, bevel=0.005)
+    # Modest dorsal hook on back of blade
+    pb.add_box((0.056, 0.026, 0.010), "Gold", offset=(-0.036, 1.68, 0.0), rot_deg=(0.0, 0.0, 28.0), smooth=True, bevel=0.003)
 
     return pb.build_object()
 

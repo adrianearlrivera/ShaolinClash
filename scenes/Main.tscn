@@ -17,18 +17,18 @@ script = ExtResource("1_main")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0, 0)
 player_id = 1
 fighter_name = "Master Liang"
-robe_color = Color(0.95, 0.56, 0.08, 1)
-sash_color = Color(0.75, 0.14, 0.12, 1)
-chi_color = Color(1, 0.8, 0.22, 1)
+robe_color = Color(0.56, 0.37, 0.18, 1)
+sash_color = Color(0.42, 0.14, 0.12, 1)
+chi_color = Color(0.86, 0.72, 0.38, 1)
 is_ai = false
 
 [node name="Player2" parent="." instance=ExtResource("3_fighter")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0, 0)
 player_id = 2
 fighter_name = "Master Shen"
-robe_color = Color(0.72, 0.11, 0.13, 1)
-sash_color = Color(0.14, 0.12, 0.16, 1)
-chi_color = Color(0.28, 0.78, 1, 1)
+robe_color = Color(0.18, 0.22, 0.28, 1)
+sash_color = Color(0.36, 0.15, 0.14, 1)
+chi_color = Color(0.55, 0.75, 0.82, 1)
 is_ai = true
 
 [node name="FightCamera" type="Camera3D" parent="."]
