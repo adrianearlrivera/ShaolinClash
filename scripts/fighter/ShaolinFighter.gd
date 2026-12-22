@@ -32,18 +32,20 @@ signal ko_occurred(loser_id: int)
 const CHI_PROJECTILE_SCRIPT := preload("res://scripts/fighter/ChiProjectile.gd")
 const COMBAT_VFX := preload("res://scripts/fx/CombatVFX.gd")
 
-const GRAVITY: float = 28.0
-const MOVE_SPEED: float = 5.4
-const ACCEL: float = 38.0
-const DECEL: float = 32.0
-const AIR_ACCEL: float = 16.0
+const GRAVITY: float = 31.0
+const MOVE_SPEED: float = 6.4
+const ACCEL: float = 52.0
+const DECEL: float = 44.0
+const AIR_ACCEL: float = 24.0
 const INPUT_BUFFER_TIME: float = 0.16
-const DASH_SPEED: float = 12.2
-const DASH_DURATION: float = 0.28
-const DASH_COOLDOWN: float = 0.36
-const DODGE_IFRAME_DURATION: float = 0.22
+const JUMP_BUFFER_TIME: float = 0.12
+const COYOTE_TIME: float = 0.09
+const DASH_SPEED: float = 14.0
+const DASH_DURATION: float = 0.24
+const DASH_COOLDOWN: float = 0.28
+const DODGE_IFRAME_DURATION: float = 0.20
 const DOUBLE_TAP_WINDOW: float = 0.24
-const JUMP_VELOCITY: float = 10.6
+const JUMP_VELOCITY: float = 11.2
 const STAGE_MIN_X: float = -7.5
 const STAGE_MAX_X: float = 7.5
 const STAGE_MIN_Z: float = -2.8
@@ -101,6 +103,12 @@ var _iframe_timer: float = 0.0
 var _dash_dust_spawned: bool = false
 var _tap_left_timer: float = 0.0
 var _tap_right_timer: float = 0.0
+var _tap_fwd_timer: float = 0.0
+var _tap_back_timer: float = 0.0
+var _coyote_timer: float = 0.0
+var _run_timer: float = 0.0
+var _walk_cycle: float = 0.0
+var _land_squash: float = 0.0
 var _was_on_floor: bool = true
 var _weapon_stats: Dictionary = {
 	"id": "fists",
@@ -272,6 +280,12 @@ func reset_for_round(spawn_pos: Vector3, face_dir: int) -> void:
 	_dash_dust_spawned = false
 	_tap_left_timer = 0.0
 	_tap_right_timer = 0.0
+	_tap_fwd_timer = 0.0
+	_tap_back_timer = 0.0
+	_coyote_timer = 0.0
+	_run_timer = 0.0
+	_walk_cycle = 0.0
+	_land_squash = 0.0
 	_was_on_floor = true
 	_left_shift_just_pressed = false
 	_right_shift_just_pressed = false
@@ -448,6 +462,14 @@ func _physics_process(delta: float) -> void:
 		_tap_left_timer -= delta
 	if _tap_right_timer > 0.0:
 		_tap_right_timer -= delta
+	if _tap_fwd_timer > 0.0:
+		_tap_fwd_timer -= delta
+	if _tap_back_timer > 0.0:
+		_tap_back_timer -= delta
+	if is_on_floor():
+		_coyote_timer = COYOTE_TIME
+	elif _coyote_timer > 0.0:
+		_coyote_timer = maxf(0.0, _coyote_timer - delta)
 	if _buffer_timer > 0.0:
 		_buffer_timer -= delta
 		if _buffer_timer <= 0.0:
@@ -501,7 +523,14 @@ func _physics_process(delta: float) -> void:
 				if Input.is_physical_key_pressed(KEY_E):
 					input_fwd -= 1.0
 
-			# Double-tap dash detection on keyboard left/right
+			# Normalize diagonal keyboard input so diagonals aren't 1.41x faster
+			var kb_vec := Vector2(input_right, input_fwd)
+			if kb_vec.length() > 1.0:
+				kb_vec = kb_vec.normalized()
+				input_right = kb_vec.x
+				input_fwd = kb_vec.y
+
+			# Double-tap dash detection on keyboard left/right/forward/back
 			if _action_just_pressed(prefix + "left"):
 				if _tap_left_timer > 0.0 and _dash_cooldown <= 0.0:
 					dodge_requested = true
@@ -510,6 +539,8 @@ func _physics_process(delta: float) -> void:
 				else:
 					_tap_left_timer = DOUBLE_TAP_WINDOW
 					_tap_right_timer = 0.0
+					_tap_fwd_timer = 0.0
+					_tap_back_timer = 0.0
 			if _action_just_pressed(prefix + "right"):
 				if _tap_right_timer > 0.0 and _dash_cooldown <= 0.0:
 					dodge_requested = true
@@ -518,6 +549,28 @@ func _physics_process(delta: float) -> void:
 				else:
 					_tap_right_timer = DOUBLE_TAP_WINDOW
 					_tap_left_timer = 0.0
+					_tap_fwd_timer = 0.0
+					_tap_back_timer = 0.0
+			if _action_just_pressed(prefix + "forward") or _action_just_pressed(prefix + "up"):
+				if _tap_fwd_timer > 0.0 and _dash_cooldown <= 0.0:
+					dodge_requested = true
+					dodge_dir = _input_to_world_move(0.0, 1.0)
+					_tap_fwd_timer = 0.0
+				else:
+					_tap_fwd_timer = DOUBLE_TAP_WINDOW
+					_tap_left_timer = 0.0
+					_tap_right_timer = 0.0
+					_tap_back_timer = 0.0
+			if _action_just_pressed(prefix + "back") or _action_just_pressed(prefix + "down"):
+				if _tap_back_timer > 0.0 and _dash_cooldown <= 0.0:
+					dodge_requested = true
+					dodge_dir = _input_to_world_move(0.0, -1.0)
+					_tap_back_timer = 0.0
+				else:
+					_tap_back_timer = DOUBLE_TAP_WINDOW
+					_tap_left_timer = 0.0
+					_tap_right_timer = 0.0
+					_tap_fwd_timer = 0.0
 
 			jump_pressed = _action_just_pressed(prefix + "jump")
 			block_held = _action_pressed(prefix + "block")
@@ -535,10 +588,16 @@ func _physics_process(delta: float) -> void:
 			if joy_connected:
 				var lx: float = Input.get_joy_axis(joy_device, JOY_AXIS_LEFT_X)
 				var ly: float = Input.get_joy_axis(joy_device, JOY_AXIS_LEFT_Y)
-				if absf(lx) < JOY_DEADZONE:
+				var stick := Vector2(lx, ly)
+				var stick_mag: float = stick.length()
+				if stick_mag < JOY_DEADZONE:
 					lx = 0.0
-				if absf(ly) < JOY_DEADZONE:
 					ly = 0.0
+				else:
+					var rescaled: float = clampf((stick_mag - JOY_DEADZONE) / (1.0 - JOY_DEADZONE), 0.0, 1.0)
+					var stick_dir: Vector2 = stick / stick_mag
+					lx = stick_dir.x * rescaled
+					ly = stick_dir.y * rescaled
 				if _joy_pressed(JOY_BUTTON_DPAD_LEFT):
 					lx = -1.0
 				if _joy_pressed(JOY_BUTTON_DPAD_RIGHT):
@@ -601,6 +660,8 @@ func _physics_process(delta: float) -> void:
 			_buffer_input("light")
 		elif dodge_requested:
 			_buffer_input("dodge")
+		elif jump_pressed:
+			_buffer_input("jump", JUMP_BUFFER_TIME)
 
 	# Weapon speed multiplier scales attack frame timings
 	var w_spd: float = maxf(0.5, float(_weapon_stats.get("speed", 1.0)))
@@ -643,10 +704,13 @@ func _physics_process(delta: float) -> void:
 				_start_attack(State.LIGHT_1)
 			elif block_held and is_on_floor():
 				_state = State.BLOCK
+				_run_timer = 0.0
 				velocity.x = move_toward(velocity.x, 0.0, DECEL * delta)
 				velocity.z = move_toward(velocity.z, 0.0, DECEL * delta)
-			elif jump_pressed and is_on_floor():
+			elif (jump_pressed or _buffered_action == "jump") and (is_on_floor() or _coyote_timer > 0.0):
 				_clear_input_buffer()
+				_coyote_timer = 0.0
+				_run_timer = 0.0
 				_state = State.JUMP
 				_state_time = 0.0
 				velocity.y = JUMP_VELOCITY
@@ -656,13 +720,32 @@ func _physics_process(delta: float) -> void:
 				_spawn_dust_puff(global_position, puff_dir, 1.0)
 			elif buf_dodge and is_on_floor():
 				_clear_input_buffer()
+				_run_timer = 0.0
 				_start_dash(dodge_dir if dodge_dir.length_squared() > 0.01 else (move_vec.normalized() if move_vec.length_squared() > 0.04 else _facing_dir))
 			elif move_vec.length() > 0.1:
 				_state = State.WALK
-				velocity.x = move_toward(velocity.x, move_vec.x * MOVE_SPEED, ACCEL * delta)
-				velocity.z = move_toward(velocity.z, move_vec.z * MOVE_SPEED, ACCEL * delta)
+				var move_len: float = move_vec.length()
+				var move_dir: Vector3 = move_vec / move_len
+				var fwd_dot: float = move_dir.dot(_facing_dir)
+				var right_axis_m: Vector3 = _facing_dir.cross(Vector3.UP).normalized()
+				var lat_dot: float = absf(move_dir.dot(right_axis_m))
+				var dir_speed_mult: float = 0.96
+				if fwd_dot > 0.35 and fwd_dot >= lat_dot:
+					_run_timer += delta
+					var run_blend: float = clampf((_run_timer - 0.35) / 0.28, 0.0, 1.0)
+					dir_speed_mult = lerpf(1.08, 1.24, run_blend)
+				elif fwd_dot < -0.35 and absf(fwd_dot) >= lat_dot:
+					_run_timer = 0.0
+					dir_speed_mult = 0.86
+				else:
+					_run_timer = 0.0
+					dir_speed_mult = 0.96
+				var target_spd: float = MOVE_SPEED * dir_speed_mult * minf(move_len, 1.0)
+				velocity.x = move_toward(velocity.x, move_dir.x * target_spd, ACCEL * delta)
+				velocity.z = move_toward(velocity.z, move_dir.z * target_spd, ACCEL * delta)
 			else:
 				_state = State.IDLE
+				_run_timer = 0.0
 				velocity.x = move_toward(velocity.x, 0.0, DECEL * delta)
 				velocity.z = move_toward(velocity.z, 0.0, DECEL * delta)
 
@@ -770,9 +853,13 @@ func _physics_process(delta: float) -> void:
 			elif _buffered_action == "special" and chi >= SPECIAL_CHI_COST and is_on_floor() and _state_time >= 0.20 * w_inv_spd:
 				_clear_input_buffer()
 				_start_attack(State.SPECIAL)
-			elif _buffered_action == "dodge" and _dash_cooldown <= 0.0 and is_on_floor() and _state_time >= 0.21 * w_inv_spd:
+			elif (dodge_requested or _buffered_action == "dodge") and _dash_cooldown <= 0.0 and is_on_floor() and (_attack_has_hit or _state_time > 0.16 * w_inv_spd):
 				_clear_input_buffer()
-				_start_dash(move_vec.normalized() if move_vec.length_squared() > 0.04 else _facing_dir)
+				_start_dash(dodge_dir if dodge_dir.length_squared() > 0.01 else (move_vec.normalized() if move_vec.length_squared() > 0.04 else _facing_dir))
+			elif block_held and is_on_floor() and (_attack_has_hit or _state_time > 0.16 * w_inv_spd):
+				_clear_input_buffer()
+				_state = State.BLOCK
+				_state_time = 0.0
 			elif _state_time >= 0.27 * w_inv_spd:
 				_state = State.IDLE if is_on_floor() else State.JUMP
 				_state_time = 0.0
@@ -810,9 +897,13 @@ func _physics_process(delta: float) -> void:
 			elif _buffered_action == "special" and chi >= SPECIAL_CHI_COST and is_on_floor() and _state_time >= 0.22 * w_inv_spd:
 				_clear_input_buffer()
 				_start_attack(State.SPECIAL)
-			elif _buffered_action == "dodge" and _dash_cooldown <= 0.0 and is_on_floor() and _state_time >= 0.24 * w_inv_spd:
+			elif (dodge_requested or _buffered_action == "dodge") and _dash_cooldown <= 0.0 and is_on_floor() and (_attack_has_hit or _state_time > 0.19 * w_inv_spd):
 				_clear_input_buffer()
-				_start_dash(move_vec.normalized() if move_vec.length_squared() > 0.04 else _facing_dir)
+				_start_dash(dodge_dir if dodge_dir.length_squared() > 0.01 else (move_vec.normalized() if move_vec.length_squared() > 0.04 else _facing_dir))
+			elif block_held and is_on_floor() and (_attack_has_hit or _state_time > 0.19 * w_inv_spd):
+				_clear_input_buffer()
+				_state = State.BLOCK
+				_state_time = 0.0
 			elif _state_time >= 0.31 * w_inv_spd:
 				_state = State.IDLE if is_on_floor() else State.JUMP
 				_state_time = 0.0
@@ -837,7 +928,14 @@ func _physics_process(delta: float) -> void:
 				true,
 				12.0
 			)
-			if _state_time >= 0.44 * w_inv_spd:
+			if (dodge_requested or _buffered_action == "dodge") and _dash_cooldown <= 0.0 and is_on_floor() and (_attack_has_hit or _state_time > 0.26 * w_inv_spd):
+				_clear_input_buffer()
+				_start_dash(dodge_dir if dodge_dir.length_squared() > 0.01 else (move_vec.normalized() if move_vec.length_squared() > 0.04 else _facing_dir))
+			elif block_held and is_on_floor() and (_attack_has_hit or _state_time > 0.26 * w_inv_spd):
+				_clear_input_buffer()
+				_state = State.BLOCK
+				_state_time = 0.0
+			elif _state_time >= 0.44 * w_inv_spd:
 				_state = State.IDLE if is_on_floor() else State.JUMP
 				_state_time = 0.0
 
@@ -861,7 +959,14 @@ func _physics_process(delta: float) -> void:
 				true,
 				18.0
 			)
-			if _state_time >= 0.56 * w_inv_spd:
+			if (dodge_requested or _buffered_action == "dodge") and _dash_cooldown <= 0.0 and is_on_floor() and (_attack_has_hit or _state_time > 0.35 * w_inv_spd):
+				_clear_input_buffer()
+				_start_dash(dodge_dir if dodge_dir.length_squared() > 0.01 else (move_vec.normalized() if move_vec.length_squared() > 0.04 else _facing_dir))
+			elif block_held and is_on_floor() and (_attack_has_hit or _state_time > 0.35 * w_inv_spd):
+				_clear_input_buffer()
+				_state = State.BLOCK
+				_state_time = 0.0
+			elif _state_time >= 0.56 * w_inv_spd:
 				_state = State.IDLE if is_on_floor() else State.JUMP
 				_state_time = 0.0
 
@@ -881,7 +986,14 @@ func _physics_process(delta: float) -> void:
 				true,
 				14.0
 			)
-			if _state_time >= 0.48 * w_inv_spd:
+			if (dodge_requested or _buffered_action == "dodge") and _dash_cooldown <= 0.0 and is_on_floor() and (_attack_has_hit or _state_time > 0.30 * w_inv_spd):
+				_clear_input_buffer()
+				_start_dash(dodge_dir if dodge_dir.length_squared() > 0.01 else (move_vec.normalized() if move_vec.length_squared() > 0.04 else _facing_dir))
+			elif block_held and is_on_floor() and (_attack_has_hit or _state_time > 0.30 * w_inv_spd):
+				_clear_input_buffer()
+				_state = State.BLOCK
+				_state_time = 0.0
+			elif _state_time >= 0.48 * w_inv_spd:
 				_state = State.IDLE if is_on_floor() else State.JUMP
 				_state_time = 0.0
 
@@ -905,7 +1017,14 @@ func _physics_process(delta: float) -> void:
 				true,
 				16.0
 			)
-			if _state_time >= 0.52 * w_inv_spd:
+			if (dodge_requested or _buffered_action == "dodge") and _dash_cooldown <= 0.0 and is_on_floor() and (_attack_has_hit or _state_time > 0.28 * w_inv_spd):
+				_clear_input_buffer()
+				_start_dash(dodge_dir if dodge_dir.length_squared() > 0.01 else (move_vec.normalized() if move_vec.length_squared() > 0.04 else _facing_dir))
+			elif block_held and is_on_floor() and (_attack_has_hit or _state_time > 0.28 * w_inv_spd):
+				_clear_input_buffer()
+				_state = State.BLOCK
+				_state_time = 0.0
+			elif _state_time >= 0.52 * w_inv_spd:
 				_state = State.IDLE if is_on_floor() else State.JUMP
 				_state_time = 0.0
 
@@ -938,9 +1057,10 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# Landing dust puff
+	# Landing dust puff & soft landing squash
 	var on_floor_now: bool = is_on_floor()
 	if not _was_on_floor and on_floor_now and _state != State.KO:
+		_land_squash = 1.0
 		_spawn_dust_puff(global_position, Vector3.ZERO, 1.15)
 	_was_on_floor = on_floor_now
 
@@ -983,18 +1103,26 @@ func _start_attack(new_state: State) -> void:
 	_queued_light = false
 	_queued_heavy = false
 	_projectile_spawned = false
+	_run_timer = 0.0
+
+	var lunge_scale: float = 1.0
+	if opponent != null and is_instance_valid(opponent):
+		var to_opp_xz := Vector2(opponent.global_position.x - global_position.x, opponent.global_position.z - global_position.z)
+		var dist: float = to_opp_xz.length()
+		if dist < 1.35:
+			lunge_scale = clampf((dist - 0.72) / (1.35 - 0.72), 0.15, 1.0)
 
 	match new_state:
 		State.LIGHT_1:
-			velocity.x = _facing_dir.x * 2.5
-			velocity.z = _facing_dir.z * 2.5
+			velocity.x = _facing_dir.x * 3.8 * lunge_scale
+			velocity.z = _facing_dir.z * 3.8 * lunge_scale
 		State.LIGHT_2:
-			velocity.x = _facing_dir.x * 3.8
-			velocity.z = _facing_dir.z * 3.8
+			velocity.x = _facing_dir.x * 4.6 * lunge_scale
+			velocity.z = _facing_dir.z * 4.6 * lunge_scale
 			_spawn_dust_puff(global_position, -_facing_dir, 0.55)
 		State.LIGHT_3:
-			velocity.x = _facing_dir.x * 4.8
-			velocity.z = _facing_dir.z * 4.8
+			velocity.x = _facing_dir.x * 5.2 * lunge_scale
+			velocity.z = _facing_dir.z * 5.2 * lunge_scale
 			if is_on_floor():
 				velocity.y = 3.2
 			_spawn_dust_puff(global_position, -_facing_dir, 0.85)
@@ -1004,16 +1132,16 @@ func _start_attack(new_state: State) -> void:
 			velocity.z = _facing_dir.z * air_spd
 			velocity.y = maxf(velocity.y, 1.9 if _air_kick_heavy else 1.4)
 		State.HEAVY:
-			velocity.x = _facing_dir.x * 5.6
-			velocity.z = _facing_dir.z * 5.6
+			velocity.x = _facing_dir.x * 6.0 * lunge_scale
+			velocity.z = _facing_dir.z * 6.0 * lunge_scale
 			_spawn_dust_puff(global_position, -_facing_dir, 0.95)
 		State.LOW_SWEEP:
-			velocity.x = _facing_dir.x * 4.8
-			velocity.z = _facing_dir.z * 4.8
+			velocity.x = _facing_dir.x * 5.2 * lunge_scale
+			velocity.z = _facing_dir.z * 5.2 * lunge_scale
 			_spawn_dust_puff(global_position, -_facing_dir, 0.9)
 		State.UPPERCUT:
-			velocity.x = _facing_dir.x * 4.5
-			velocity.z = _facing_dir.z * 4.5
+			velocity.x = _facing_dir.x * 6.0 * lunge_scale
+			velocity.z = _facing_dir.z * 6.0 * lunge_scale
 			if is_on_floor():
 				velocity.y = 6.2
 			_spawn_dust_puff(global_position, Vector3.ZERO, 1.1)
@@ -1024,9 +1152,9 @@ func _start_attack(new_state: State) -> void:
 			velocity.z = 0.0
 
 
-func _buffer_input(action_name: String) -> void:
+func _buffer_input(action_name: String, duration: float = INPUT_BUFFER_TIME) -> void:
 	_buffered_action = action_name
-	_buffer_timer = INPUT_BUFFER_TIME
+	_buffer_timer = duration
 
 
 func _clear_input_buffer() -> void:
@@ -1783,7 +1911,11 @@ func _process(delta: float) -> void:
 
 	# Smooth full-3D facing rotation toward opponent
 	var target_yaw: float = atan2(-_facing_dir.z, _facing_dir.x)
-	_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, 1.0 - exp(-22.0 * delta))
+	_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, 1.0 - exp(-24.0 * delta))
+
+	var horiz_spd: float = Vector2(velocity.x, velocity.z).length()
+	if _land_squash > 0.0:
+		_land_squash = maxf(0.0, _land_squash - 10.0 * delta)
 
 	# Default target pose (relaxed, natural Shaolin guard — elbows near ribcage)
 	var hips_pos := Vector3(0.0, 0.80, 0.0)
@@ -1858,58 +1990,61 @@ func _process(delta: float) -> void:
 			blend = 12.0
 
 		State.WALK:
-			# Natural athletic Forward Walk / Backstep / Strafe with dynamic arm swing & elbow lag!
+			# Natural athletic Forward Walk / Backstep / Strafe with footwork-synced stride!
+			_walk_cycle += delta * clampf(horiz_spd * 2.15, 4.5, 16.5)
+			var stride_amp: float = clampf(horiz_spd / MOVE_SPEED, 0.35, 1.25)
 			var right_dir := _facing_dir.cross(Vector3.UP).normalized()
 			var fwd_spd: float = velocity.dot(_facing_dir)
 			var lat_spd: float = velocity.dot(right_dir)
-			var s: float = sin(_anim_time * 12.0)
-			var s_lag: float = sin(_anim_time * 12.0 - 0.48)
+			var s: float = sin(_walk_cycle)
+			var s_lag: float = sin(_walk_cycle - 0.48)
 
 			if absf(lat_spd) > absf(fwd_spd) * 1.15:
 				# Left / Right Strafe: compact athletic half-guard with responsive elbow follow-through
 				var side_sign: float = 1.0 if lat_spd > 0.0 else -1.0
-				hips_pos.y = 0.75 + absf(s) * 0.05
-				hips_rot = Vector3(0.11 * side_sign, -0.20 * side_sign, 0.0)
-				torso_rot = Vector3(-0.09 * side_sign, 0.16 * side_sign, -0.09)
+				hips_pos.y = 0.75 + absf(s) * 0.05 * stride_amp
+				hips_rot = Vector3(0.11 * side_sign * stride_amp, -0.20 * side_sign, 0.0)
+				torso_rot = Vector3(-0.09 * side_sign * stride_amp, 0.16 * side_sign, -0.09)
 				head_rot = Vector3(0.0, 0.05, 0.07)
-				l_arm_rot = Vector3(-0.18 - s * 0.04, -0.10, 0.42 + s * 0.16)
-				l_elb_rot = Vector3(0.0, -0.16 - s_lag * 0.06, 1.08 + s_lag * 0.18)
-				r_arm_rot = Vector3(0.20 + s * 0.04, 0.12, 0.56 - s * 0.16)
-				r_elb_rot = Vector3(0.0, 0.18 + s_lag * 0.06, 1.14 - s_lag * 0.18)
-				l_leg_rot = Vector3(s * 0.48 * side_sign, 0.0, -0.28)
-				l_knee_rot = Vector3(0.0, 0.0, -0.45 - maxf(0.0, s) * 0.28)
-				r_leg_rot = Vector3(-s * 0.48 * side_sign, 0.0, 0.30)
-				r_knee_rot = Vector3(0.0, 0.0, -0.45 - maxf(0.0, -s) * 0.28)
+				l_arm_rot = Vector3(-0.18 - s * 0.04 * stride_amp, -0.10, 0.42 + s * 0.16 * stride_amp)
+				l_elb_rot = Vector3(0.0, -0.16 - s_lag * 0.06 * stride_amp, 1.08 + s_lag * 0.18 * stride_amp)
+				r_arm_rot = Vector3(0.20 + s * 0.04 * stride_amp, 0.12, 0.56 - s * 0.16 * stride_amp)
+				r_elb_rot = Vector3(0.0, 0.18 + s_lag * 0.06 * stride_amp, 1.14 - s_lag * 0.18 * stride_amp)
+				l_leg_rot = Vector3(s * 0.48 * side_sign * stride_amp, 0.0, -0.28)
+				l_knee_rot = Vector3(0.0, 0.0, -0.45 - maxf(0.0, s) * 0.28 * stride_amp)
+				r_leg_rot = Vector3(-s * 0.48 * side_sign * stride_amp, 0.0, 0.30)
+				r_knee_rot = Vector3(0.0, 0.0, -0.45 - maxf(0.0, -s) * 0.28 * stride_amp)
 			elif fwd_spd < -0.5:
 				# Backstep: compact cautious half-guard with live bounce & phase-lagged elbows
-				hips_pos.y = 0.78 + absf(s) * 0.038
-				torso_rot = Vector3(0.0, -0.16 + s * 0.05, 0.10)
+				hips_pos.y = 0.78 + absf(s) * 0.038 * stride_amp
+				torso_rot = Vector3(0.0, -0.16 + s * 0.05 * stride_amp, 0.10)
 				head_rot = Vector3(0.0, 0.12, -0.07)
-				l_arm_rot = Vector3(-0.16, -0.10 + s * 0.05, 0.48 + s * 0.16)
-				l_elb_rot = Vector3(0.0, -0.18, 1.14 + s_lag * 0.18)
-				r_arm_rot = Vector3(0.18, 0.12 - s * 0.05, 0.62 - s * 0.16)
-				r_elb_rot = Vector3(0.0, 0.18, 1.20 - s_lag * 0.18)
-				l_leg_rot = Vector3(0.0, 0.0, -s * 0.46)
-				l_knee_rot = Vector3(0.0, 0.0, -maxf(0.18, s * 0.56))
-				r_leg_rot = Vector3(0.0, 0.0, s * 0.46)
-				r_knee_rot = Vector3(0.0, 0.0, -maxf(0.18, -s * 0.56))
+				l_arm_rot = Vector3(-0.16, -0.10 + s * 0.05 * stride_amp, 0.48 + s * 0.16 * stride_amp)
+				l_elb_rot = Vector3(0.0, -0.18, 1.14 + s_lag * 0.18 * stride_amp)
+				r_arm_rot = Vector3(0.18, 0.12 - s * 0.05 * stride_amp, 0.62 - s * 0.16 * stride_amp)
+				r_elb_rot = Vector3(0.0, 0.18, 1.20 - s_lag * 0.18 * stride_amp)
+				l_leg_rot = Vector3(0.0, 0.0, -s * 0.46 * stride_amp)
+				l_knee_rot = Vector3(0.0, 0.0, -maxf(0.18, s * 0.56 * stride_amp))
+				r_leg_rot = Vector3(0.0, 0.0, s * 0.46 * stride_amp)
+				r_knee_rot = Vector3(0.0, 0.0, -maxf(0.18, -s * 0.56 * stride_amp))
 			else:
-				# Forward Walk: relaxed athletic arm swing counter-phase with legs & dynamic elbow bend
-				hips_pos.y = 0.78 + absf(s) * 0.052
-				torso_rot = Vector3(s * 0.025, -0.16 + s * 0.09, -0.16)
-				head_rot = Vector3(0.0, 0.14 - s * 0.05, 0.11)
-				var l_swing: float = -s
-				var r_swing: float = s
+				# Forward Walk / Athletic Run: velocity-scaled stride & forward torso lean
+				var run_lean: float = maxf(0.0, stride_amp - 1.0) * 0.24
+				hips_pos.y = 0.78 + absf(s) * 0.052 * stride_amp
+				torso_rot = Vector3(s * 0.025 * stride_amp, -0.16 + s * 0.09 * stride_amp, -0.16 - run_lean)
+				head_rot = Vector3(0.0, 0.14 - s * 0.05 * stride_amp, 0.11 + run_lean * 0.5)
+				var l_swing: float = -s * stride_amp
+				var r_swing: float = s * stride_amp
 				var l_elb_bend: float = lerpf(0.55, 1.05, clampf(0.5 - s_lag * 0.5, 0.0, 1.0))
 				var r_elb_bend: float = lerpf(0.55, 1.05, clampf(0.5 + s_lag * 0.5, 0.0, 1.0))
 				l_arm_rot = Vector3(-0.14 + l_swing * 0.04, -0.05 + l_swing * 0.08, 0.24 + l_swing * 0.42)
 				l_elb_rot = Vector3(0.0, -0.12 - l_swing * 0.06, l_elb_bend)
 				r_arm_rot = Vector3(0.16 - r_swing * 0.04, 0.06 - r_swing * 0.08, 0.34 + r_swing * 0.42)
 				r_elb_rot = Vector3(0.0, 0.14 + r_swing * 0.06, r_elb_bend)
-				l_leg_rot = Vector3(0.0, 0.0, s * 0.62)
-				l_knee_rot = Vector3(0.0, 0.0, -maxf(0.12, -s * 0.64))
-				r_leg_rot = Vector3(0.0, 0.0, -s * 0.62)
-				r_knee_rot = Vector3(0.0, 0.0, -maxf(0.12, s * 0.64))
+				l_leg_rot = Vector3(0.0, 0.0, s * 0.62 * stride_amp)
+				l_knee_rot = Vector3(0.0, 0.0, -maxf(0.12, -s * 0.64 * stride_amp))
+				r_leg_rot = Vector3(0.0, 0.0, -s * 0.62 * stride_amp)
+				r_knee_rot = Vector3(0.0, 0.0, -maxf(0.12, s * 0.64 * stride_amp))
 
 		State.DASH:
 			# True 360° Tucked Somersault Dodge Roll!
@@ -2221,6 +2356,12 @@ func _process(delta: float) -> void:
 			r_leg_rot = Vector3(0.0, 0.0, 0.12)
 			blend = 12.0
 
+	# Soft landing squash (weighty touchdown compression on hips & knees)
+	if _land_squash > 0.0 and _state != State.KO and _state != State.DASH:
+		hips_pos.y -= 0.08 * _land_squash
+		l_knee_rot.z -= 0.22 * _land_squash
+		r_knee_rot.z -= 0.22 * _land_squash
+
 	# Smooth body lean into movement direction (adds weighty Tekken/Sifu fluidity)
 	var right_axis: Vector3 = _facing_dir.cross(Vector3.UP).normalized()
 	var vel_fwd: float = velocity.dot(_facing_dir)
@@ -2255,7 +2396,6 @@ func _process(delta: float) -> void:
 	_right_knee.rotation = _right_knee.rotation.lerp(r_knee_rot, w)
 
 	# Swaying angular sash tails & front flap based on 3D horizontal movement speed
-	var horiz_spd: float = Vector2(velocity.x, velocity.z).length()
 	var speed_sway: float = clampf(horiz_spd * 0.11, 0.0, 0.72)
 	_sash_tail_a.rotation.z = -0.15 - speed_sway + sin(_anim_time * 7.5) * 0.12
 	_sash_tail_b.rotation.z = -0.12 - speed_sway * 0.85 + cos(_anim_time * 6.8) * 0.12
