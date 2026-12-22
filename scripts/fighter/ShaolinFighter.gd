@@ -157,6 +157,13 @@ var _right_knee: Node3D = null
 var _sash_tail_a: Node3D = null
 var _sash_tail_b: Node3D = null
 var _sash_front_flap: Node3D = null
+var _ponytail_upper: Node3D = null
+var _ponytail_lower: Node3D = null
+var _pony_rot_a := Vector2.ZERO
+var _pony_vel_a := Vector2.ZERO
+var _pony_rot_b := Vector2.ZERO
+var _pony_vel_b := Vector2.ZERO
+var _prev_visual_yaw: float = 0.0
 var _contact_shadow: MeshInstance3D = null
 var _contact_shadow_mat: StandardMaterial3D = null
 
@@ -225,6 +232,7 @@ func _ready() -> void:
 	_build_visual_rig()
 	set_weapon(weapon_id)
 	_visual_root.rotation.y = atan2(-_facing_dir.z, _facing_dir.x)
+	_prev_visual_yaw = _visual_root.rotation.y
 	global_position.z = clampf(global_position.z, STAGE_MIN_Z, STAGE_MAX_Z)
 	health_changed.emit(player_id, health, max_health)
 	chi_changed.emit(player_id, chi, max_chi)
@@ -291,6 +299,16 @@ func reset_for_round(spawn_pos: Vector3, face_dir: int) -> void:
 	_right_shift_just_pressed = false
 	_clear_ai_triggers()
 	_set_hit_flash(false)
+
+	_pony_rot_a = Vector2.ZERO
+	_pony_vel_a = Vector2.ZERO
+	_pony_rot_b = Vector2.ZERO
+	_pony_vel_b = Vector2.ZERO
+	_prev_visual_yaw = atan2(-_facing_dir.z, _facing_dir.x)
+	if _ponytail_upper != null:
+		_ponytail_upper.rotation = Vector3.ZERO
+	if _ponytail_lower != null:
+		_ponytail_lower.rotation = Vector3.ZERO
 
 	if _visual_root != null:
 		_visual_root.rotation = Vector3(0.0, atan2(-_facing_dir.z, _facing_dir.x), 0.0)
@@ -1343,6 +1361,7 @@ func _build_visual_rig() -> void:
 			"Bead": PS1Materials.make_ps1_material(Color(0.36, 0.20, 0.10), "wood", Vector2(1.5, 1.5)),
 			"Eye": eye_mat,
 			"Brow": brow_mat,
+			"Hair": PS1Materials.make_ps1_material(Color(0.11, 0.09, 0.08), "hair", Vector2(2.0, 2.0)),
 			"Face": PS1Materials.make_ps1_material(Color.WHITE, "face", Vector2.ONE),
 		}
 
@@ -1385,6 +1404,17 @@ func _build_visual_rig() -> void:
 	_head.position = Vector3(0.0, 0.56, 0.0)
 	_torso.add_child(_head)
 
+	# 2-segment spring-physics ponytail pivots
+	_ponytail_upper = Node3D.new()
+	_ponytail_upper.name = "PonytailUpper"
+	_ponytail_upper.position = Vector3(-0.105, 0.215, 0.0)
+	_head.add_child(_ponytail_upper)
+
+	_ponytail_lower = Node3D.new()
+	_ponytail_lower.name = "PonytailLower"
+	_ponytail_lower.position = Vector3(-0.18, -0.06, 0.0)
+	_ponytail_upper.add_child(_ponytail_lower)
+
 	if use_monk_glb:
 		_attach_monk_glb_part(_hips, monk_meshes, "HipsMesh", monk_mat_map, robe_dark_mat)
 		_attach_monk_glb_part(_sash_front_flap, monk_meshes, "SashFrontMesh", monk_mat_map, sash_mat)
@@ -1392,6 +1422,8 @@ func _build_visual_rig() -> void:
 		_attach_monk_glb_part(_sash_tail_b, monk_meshes, "SashTailBMesh", monk_mat_map, sash_mat)
 		_attach_monk_glb_part(_torso, monk_meshes, "TorsoMesh", monk_mat_map, robe_mat)
 		_attach_monk_glb_part(_head, monk_meshes, "HeadMesh", monk_mat_map, skin_mat)
+		_attach_monk_glb_part(_ponytail_upper, monk_meshes, "PonytailUpperMesh", monk_mat_map, brow_mat)
+		_attach_monk_glb_part(_ponytail_lower, monk_meshes, "PonytailLowerMesh", monk_mat_map, brow_mat)
 	else:
 		# Flared Gouraud-shaded Shaolin kung-fu robe skirt / pelvis (multi-ring loft)
 		_add_loft(_hips, "RobeSkirt", [
@@ -1938,21 +1970,22 @@ func _process(delta: float) -> void:
 
 	match _state:
 		State.IDLE:
-			# Lively, athletic martial arts guard rhythm with boxing/kung-fu weave & elbow phase lag
+			# Grounded, athletic martial-arts stance with breathing weave & elbow phase lag
 			var bounce: float = sin(_anim_time * 4.2)
 			var weave: float = sin(_anim_time * 2.1)
 			var elb_lag: float = sin(_anim_time * 4.2 - 0.65)
-			hips_pos.y = 0.75 + bounce * 0.045
-			torso_rot = Vector3(weave * 0.035, -0.22 + weave * 0.12, -0.07 + bounce * 0.04)
-			head_rot = Vector3(0.0, 0.20 - weave * 0.08, 0.06 - bounce * 0.025)
-			l_arm_rot = Vector3(-0.18 + weave * 0.14, -0.10 + weave * 0.16, 0.42 + bounce * 0.22)
-			l_elb_rot = Vector3(0.0, -0.18 - elb_lag * 0.14, 1.02 - elb_lag * 0.28)
-			r_arm_rot = Vector3(0.20 - weave * 0.14, 0.12 - weave * 0.16, 0.58 - bounce * 0.22)
-			r_elb_rot = Vector3(0.0, 0.20 + elb_lag * 0.14, 1.12 + elb_lag * 0.28)
-			l_leg_rot = Vector3(0.10, 0.0, -0.38 - bounce * 0.04)
-			l_knee_rot = Vector3(0.0, 0.0, -0.48 - bounce * 0.07)
-			r_leg_rot = Vector3(-0.10, 0.0, 0.42 + bounce * 0.04)
-			r_knee_rot = Vector3(0.0, 0.0, -0.52 - bounce * 0.07)
+			hips_pos.y = 0.81 + bounce * 0.025
+			hips_pos.z = weave * 0.025
+			torso_rot = Vector3(weave * 0.035, -0.22 + weave * 0.10, -0.06 + bounce * 0.03)
+			head_rot = Vector3(0.0, 0.20 - weave * 0.07, 0.05 - bounce * 0.02)
+			l_arm_rot = Vector3(-0.18 + weave * 0.12, -0.10 + weave * 0.14, 0.42 + bounce * 0.16)
+			l_elb_rot = Vector3(0.0, -0.18 - elb_lag * 0.12, 1.02 - elb_lag * 0.20)
+			r_arm_rot = Vector3(0.20 - weave * 0.12, 0.12 - weave * 0.14, 0.58 - bounce * 0.16)
+			r_elb_rot = Vector3(0.0, 0.20 + elb_lag * 0.12, 1.12 + elb_lag * 0.20)
+			l_leg_rot = Vector3(0.08, 0.0, -0.22)
+			l_knee_rot = Vector3(0.0, 0.0, -0.14)
+			r_leg_rot = Vector3(-0.08, 0.0, 0.28)
+			r_knee_rot = Vector3(0.0, 0.0, -0.34)
 
 		State.INTRO:
 			# Classic Shaolin salute: fist-into-open-palm bow
@@ -1991,61 +2024,74 @@ func _process(delta: float) -> void:
 			blend = 12.0
 
 		State.WALK:
-			# Natural athletic Forward Walk / Backstep / Strafe with footwork-synced stride!
+			# Continuous 2D Locomotion Blending: smooth 360° anatomical gait cycle
 			_walk_cycle += delta * clampf(horiz_spd * 2.15, 4.5, 16.5)
 			var stride_amp: float = clampf(horiz_spd / MOVE_SPEED, 0.35, 1.25)
 			var right_dir := _facing_dir.cross(Vector3.UP).normalized()
 			var fwd_spd: float = velocity.dot(_facing_dir)
 			var lat_spd: float = velocity.dot(right_dir)
+			var move_spd: float = maxf(0.01, Vector2(fwd_spd, lat_spd).length())
+			var fwd_ratio: float = clampf(fwd_spd / move_spd, -1.0, 1.0)
+			var lat_ratio: float = clampf(lat_spd / move_spd, -1.0, 1.0)
+			var fwd_blend: float = maxf(0.0, fwd_ratio)
 			var s: float = sin(_walk_cycle)
+			var c: float = cos(_walk_cycle)
 			var s_lag: float = sin(_walk_cycle - 0.48)
 
-			if absf(lat_spd) > absf(fwd_spd) * 1.15:
-				# Left / Right Strafe: big, readable martial-arts guard pump & lively forearm weave
-				var side_sign: float = 1.0 if lat_spd > 0.0 else -1.0
-				hips_pos.y = 0.75 + absf(s) * 0.05 * stride_amp
-				hips_rot = Vector3(0.11 * side_sign * stride_amp, -0.20 * side_sign, 0.0)
-				torso_rot = Vector3(-0.09 * side_sign * stride_amp, 0.18 * side_sign + s * 0.14 * stride_amp, -0.09)
-				head_rot = Vector3(0.0, 0.05 - s * 0.06 * stride_amp, 0.07)
-				l_arm_rot = Vector3(-0.18 - s * 0.12 * stride_amp, -0.10 + s_lag * 0.14 * stride_amp, 0.42 + s * 0.34 * stride_amp)
-				l_elb_rot = Vector3(0.0, -0.16 - s_lag * 0.14 * stride_amp, 1.06 + s_lag * 0.36 * stride_amp)
-				r_arm_rot = Vector3(0.20 + s * 0.12 * stride_amp, 0.12 - s_lag * 0.14 * stride_amp, 0.56 - s * 0.34 * stride_amp)
-				r_elb_rot = Vector3(0.0, 0.18 + s_lag * 0.14 * stride_amp, 1.14 - s_lag * 0.36 * stride_amp)
-				l_leg_rot = Vector3(s * 0.48 * side_sign * stride_amp, 0.0, -0.28)
-				l_knee_rot = Vector3(0.0, 0.0, -0.45 - maxf(0.0, s) * 0.28 * stride_amp)
-				r_leg_rot = Vector3(-s * 0.48 * side_sign * stride_amp, 0.0, 0.30)
-				r_knee_rot = Vector3(0.0, 0.0, -0.45 - maxf(0.0, -s) * 0.28 * stride_amp)
-			elif fwd_spd < -0.5:
-				# Backstep: energetic martial-arts guard pump & lively forearm weave
-				hips_pos.y = 0.78 + absf(s) * 0.042 * stride_amp
-				torso_rot = Vector3(0.0, -0.16 + s * 0.16 * stride_amp, 0.10)
-				head_rot = Vector3(0.0, 0.12 - s * 0.08 * stride_amp, -0.07)
-				l_arm_rot = Vector3(-0.18 - s * 0.12 * stride_amp, -0.10 + s_lag * 0.14 * stride_amp, 0.48 + s * 0.34 * stride_amp)
-				l_elb_rot = Vector3(0.0, -0.18 - s_lag * 0.14 * stride_amp, 1.12 + s_lag * 0.36 * stride_amp)
-				r_arm_rot = Vector3(0.20 + s * 0.12 * stride_amp, 0.12 - s_lag * 0.14 * stride_amp, 0.62 - s * 0.34 * stride_amp)
-				r_elb_rot = Vector3(0.0, 0.18 + s_lag * 0.14 * stride_amp, 1.18 - s_lag * 0.36 * stride_amp)
-				l_leg_rot = Vector3(0.0, 0.0, -s * 0.46 * stride_amp)
-				l_knee_rot = Vector3(0.0, 0.0, -maxf(0.18, s * 0.56 * stride_amp))
-				r_leg_rot = Vector3(0.0, 0.0, s * 0.46 * stride_amp)
-				r_knee_rot = Vector3(0.0, 0.0, -maxf(0.18, -s * 0.56 * stride_amp))
-			else:
-				# Forward Walk / Athletic Run: big counter-phase arm swing, elbow pump & shoulder twist
-				var run_lean: float = maxf(0.0, stride_amp - 1.0) * 0.24
-				hips_pos.y = 0.78 + absf(s) * 0.055 * stride_amp
-				torso_rot = Vector3(s * 0.04 * stride_amp, -0.12 + s * 0.26 * stride_amp, -0.16 - run_lean)
-				head_rot = Vector3(0.0, 0.12 - s * 0.14 * stride_amp, 0.11 + run_lean * 0.5)
-				var l_swing: float = -s * stride_amp
-				var r_swing: float = s * stride_amp
-				var l_elb_bend: float = lerpf(0.22, 1.38, clampf(0.5 - s_lag * 0.5, 0.0, 1.0))
-				var r_elb_bend: float = lerpf(0.22, 1.38, clampf(0.5 + s_lag * 0.5, 0.0, 1.0))
-				l_arm_rot = Vector3(-0.14 + l_swing * 0.08, -0.06 + l_swing * 0.14, 0.14 + l_swing * 0.78)
-				l_elb_rot = Vector3(0.0, -0.12 - l_swing * 0.12, l_elb_bend)
-				r_arm_rot = Vector3(0.16 - r_swing * 0.08, 0.06 - r_swing * 0.14, 0.18 + r_swing * 0.78)
-				r_elb_rot = Vector3(0.0, 0.14 + r_swing * 0.12, r_elb_bend)
-				l_leg_rot = Vector3(0.0, 0.0, s * 0.62 * stride_amp)
-				l_knee_rot = Vector3(0.0, 0.0, -maxf(0.12, -s * 0.64 * stride_amp))
-				r_leg_rot = Vector3(0.0, 0.0, -s * 0.62 * stride_amp)
-				r_knee_rot = Vector3(0.0, 0.0, -maxf(0.12, s * 0.64 * stride_amp))
+			# Hip yaw, shoulder counter-twist, pelvic bounce & lateral weight shift
+			var run_lean: float = maxf(0.0, stride_amp - 0.95) * 0.22 * fwd_ratio
+			hips_pos.y = 0.79 + absf(s) * 0.048 * stride_amp
+			hips_pos.z = -s * 0.03 * stride_amp
+			hips_rot = Vector3(
+				lat_ratio * 0.08 * stride_amp,
+				s * 0.14 * stride_amp - lat_ratio * 0.14,
+				0.0
+			)
+			torso_rot = Vector3(
+				-lat_ratio * 0.06 * stride_amp + s * 0.03 * stride_amp,
+				-0.10 - s * 0.22 * stride_amp + lat_ratio * 0.14,
+				-0.12 * fwd_ratio - run_lean
+			)
+			head_rot = Vector3(
+				0.0,
+				0.10 - s * 0.10 * stride_amp,
+				0.08 * fwd_ratio + run_lean * 0.45
+			)
+
+			# Heel-strike & mid-swing knee-lift blended seamlessly across fwd_ratio / lat_ratio
+			var l_lift: float = maxf(0.0, c)
+			var r_lift: float = maxf(0.0, -c)
+			var stance_bias: float = 0.18 * (1.0 - absf(fwd_ratio) * 0.65)
+			l_leg_rot = Vector3(
+				s * 0.42 * stride_amp * lat_ratio,
+				0.0,
+				s * 0.56 * stride_amp * fwd_ratio - stance_bias
+			)
+			r_leg_rot = Vector3(
+				-s * 0.42 * stride_amp * lat_ratio,
+				0.0,
+				-s * 0.56 * stride_amp * fwd_ratio + stance_bias
+			)
+			l_knee_rot = Vector3(0.0, 0.0, -(0.14 + l_lift * 0.62 * stride_amp + maxf(0.0, -s * fwd_ratio) * 0.26 * stride_amp))
+			r_knee_rot = Vector3(0.0, 0.0, -(0.14 + r_lift * 0.62 * stride_amp + maxf(0.0, s * fwd_ratio) * 0.26 * stride_amp))
+
+			# Continuous blend between counter-phase athletic arm swing & nimble guard bounce
+			var l_swing: float = -s * stride_amp
+			var r_swing: float = s * stride_amp
+			var l_arm_run := Vector3(-0.14 + l_swing * 0.08, -0.06 + l_swing * 0.14, 0.16 + l_swing * 0.72)
+			var l_elb_run := Vector3(0.0, -0.12 - l_swing * 0.10, lerpf(0.30, 1.18, clampf(0.5 - s_lag * 0.5, 0.0, 1.0)))
+			var r_arm_run := Vector3(0.16 - r_swing * 0.08, 0.06 - r_swing * 0.14, 0.20 + r_swing * 0.72)
+			var r_elb_run := Vector3(0.0, 0.14 + r_swing * 0.10, lerpf(0.30, 1.18, clampf(0.5 + s_lag * 0.5, 0.0, 1.0)))
+
+			var l_arm_grd := Vector3(-0.18 - s * 0.10 * stride_amp, -0.10 + s_lag * 0.12 * stride_amp, 0.44 + s * 0.26 * stride_amp)
+			var l_elb_grd := Vector3(0.0, -0.16 - s_lag * 0.12 * stride_amp, 1.06 + s_lag * 0.26 * stride_amp)
+			var r_arm_grd := Vector3(0.20 + s * 0.10 * stride_amp, 0.12 - s_lag * 0.12 * stride_amp, 0.58 - s * 0.26 * stride_amp)
+			var r_elb_grd := Vector3(0.0, 0.18 + s_lag * 0.12 * stride_amp, 1.14 - s_lag * 0.26 * stride_amp)
+
+			l_arm_rot = l_arm_grd.lerp(l_arm_run, fwd_blend)
+			l_elb_rot = l_elb_grd.lerp(l_elb_run, fwd_blend)
+			r_arm_rot = r_arm_grd.lerp(r_arm_run, fwd_blend)
+			r_elb_rot = r_elb_grd.lerp(r_elb_run, fwd_blend)
 
 		State.DASH:
 			# True 360° Tucked Somersault Dodge Roll!
@@ -2402,17 +2448,49 @@ func _process(delta: float) -> void:
 	if snap_hips_rot:
 		_hips.rotation = hips_rot
 	else:
-		_hips.rotation = _hips.rotation.lerp(hips_rot, w)
-	_torso.rotation = _torso.rotation.lerp(torso_rot, w)
-	_head.rotation = _head.rotation.lerp(head_rot, w)
-	_left_arm.rotation = _left_arm.rotation.lerp(l_arm_rot, w)
-	_left_elbow.rotation = _left_elbow.rotation.lerp(l_elb_rot, w_elb)
-	_right_arm.rotation = _right_arm.rotation.lerp(r_arm_rot, w)
-	_right_elbow.rotation = _right_elbow.rotation.lerp(r_elb_rot, w_elb)
-	_left_leg.rotation = _left_leg.rotation.lerp(l_leg_rot, w)
-	_left_knee.rotation = _left_knee.rotation.lerp(l_knee_rot, w)
-	_right_leg.rotation = _right_leg.rotation.lerp(r_leg_rot, w)
-	_right_knee.rotation = _right_knee.rotation.lerp(r_knee_rot, w)
+		_slerp_rot(_hips, hips_rot, w)
+	_slerp_rot(_torso, torso_rot, w)
+	_slerp_rot(_head, head_rot, w)
+	_slerp_rot(_left_arm, l_arm_rot, w)
+	_slerp_rot(_left_elbow, l_elb_rot, w_elb)
+	_slerp_rot(_right_arm, r_arm_rot, w)
+	_slerp_rot(_right_elbow, r_elb_rot, w_elb)
+	_slerp_rot(_left_leg, l_leg_rot, w)
+	_slerp_rot(_left_knee, l_knee_rot, w)
+	_slerp_rot(_right_leg, r_leg_rot, w)
+	_slerp_rot(_right_knee, r_knee_rot, w)
+
+	# 2-segment damped spring-physics ponytail
+	var delta_yaw: float = wrapf(_visual_root.rotation.y - _prev_visual_yaw, -PI, PI)
+	_prev_visual_yaw = _visual_root.rotation.y
+	if _ponytail_upper != null and _ponytail_lower != null:
+		var dt: float = minf(delta, 0.05)
+		var yaw_rate: float = delta_yaw / maxf(0.001, delta)
+		var idle_sway_z: float = sin(_anim_time * 3.1) * 0.035
+		var idle_sway_y: float = cos(_anim_time * 2.4) * 0.03
+		# x = pitch around Z (negative lifts tail up/back), y = yaw whip around Y
+		var target_a := Vector2(
+			clampf(idle_sway_z - clampf(vel_fwd / MOVE_SPEED, -1.0, 1.8) * 0.24 + clampf(velocity.y / JUMP_VELOCITY, -1.2, 1.2) * 0.22, -0.78, 0.52),
+			clampf(idle_sway_y + clampf(yaw_rate * 0.085, -0.75, 0.75) - clampf(vel_lat / MOVE_SPEED, -1.5, 1.5) * 0.24, -0.85, 0.85)
+		)
+		var acc_a: Vector2 = (target_a - _pony_rot_a) * 78.0 - _pony_vel_a * 10.5
+		_pony_vel_a += acc_a * dt
+		_pony_rot_a += _pony_vel_a * dt
+		_pony_rot_a.x = clampf(_pony_rot_a.x, -0.85, 0.60)
+		_pony_rot_a.y = clampf(_pony_rot_a.y, -0.95, 0.95)
+
+		var target_b := Vector2(
+			clampf(target_a.x * 1.15 - _pony_vel_a.x * 0.055 + sin(_anim_time * 4.2 - 0.55) * 0.04, -0.85, 0.62),
+			clampf(target_a.y * 1.20 - _pony_vel_a.y * 0.055 + cos(_anim_time * 3.3 - 0.45) * 0.035, -0.95, 0.95)
+		)
+		var acc_b: Vector2 = (target_b - _pony_rot_b) * 52.0 - _pony_vel_b * 7.8
+		_pony_vel_b += acc_b * dt
+		_pony_rot_b += _pony_vel_b * dt
+		_pony_rot_b.x = clampf(_pony_rot_b.x, -0.90, 0.65)
+		_pony_rot_b.y = clampf(_pony_rot_b.y, -0.95, 0.95)
+
+		_ponytail_upper.rotation = Vector3(0.0, _pony_rot_a.y, _pony_rot_a.x)
+		_ponytail_lower.rotation = Vector3(0.0, _pony_rot_b.y - _pony_rot_a.y * 0.45, _pony_rot_b.x - _pony_rot_a.x * 0.40)
 
 	# Swaying angular sash tails & front flap based on 3D horizontal movement speed
 	var speed_sway: float = clampf(horiz_spd * 0.11, 0.0, 0.72)
@@ -2438,6 +2516,11 @@ func _process(delta: float) -> void:
 
 
 # --- Visual Helpers ---
+
+func _slerp_rot(node: Node3D, target_euler: Vector3, weight: float) -> void:
+	var target_q := Quaternion.from_euler(target_euler)
+	node.quaternion = node.quaternion.slerp(target_q, weight)
+
 
 func _set_hit_flash(enabled: bool) -> void:
 	for mesh in _body_meshes:

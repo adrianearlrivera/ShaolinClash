@@ -137,6 +137,7 @@ MATERIAL_SPECS = {
     "Bead":      ((0.36, 0.20, 0.10, 1.0), 0.44, 0.0),
     "Eye":       ((0.05, 0.04, 0.04, 1.0), 0.12, 0.0),
     "Brow":      ((0.14, 0.10, 0.08, 1.0), 0.74, 0.0),
+    "Hair":      ((0.10, 0.08, 0.07, 1.0), 0.42, 0.05),
     # Weapon materials
     "Wood":      ((0.38, 0.20, 0.10, 1.0), 0.58, 0.0),
     "Grip":      ((0.70, 0.12, 0.12, 1.0), 0.76, 0.0),
@@ -733,7 +734,7 @@ class PartBuilder:
 
 
 # ---------------------------------------------------------------------------
-# Shaolin Monk Fighter (14 Pivot-Local Named Meshes — Shenmue II Realism)
+# Shaolin Monk Fighter (16 Pivot-Local Named Meshes — Shenmue II / Sifu Realism)
 # ---------------------------------------------------------------------------
 def build_hips() -> PartBuilder:
     pb = PartBuilder("HipsMesh")
@@ -1044,30 +1045,243 @@ def build_head() -> PartBuilder:
             rot_deg=(0.0, 90.0, 0.0), smooth=True,
         )
 
-    # Thin natural cloth headband (Sash) sitting slightly higher on upper forehead
-    # so the 6 painted Shaolin incense dots remain cleanly visible beneath it
-    hb_ctrl = [
-        {"y": 0.218, "rx": 0.106, "rz": 0.086, "x_off":  0.000},
-        {"y": 0.231, "rx": 0.106, "rz": 0.086, "x_off": -0.002},
-        {"y": 0.244, "rx": 0.097, "rz": 0.079, "x_off": -0.004},
+    # Sleek pulled-back martial-artist dark hair cap hugging top, sides & back of cranium
+    # Converges smoothly toward the ponytail tie at (-0.105, 0.215, 0.0)
+    def hair_cap_sculpt(gx, gy, gz, angle, r_idx):
+        ca, sa = math.cos(angle), math.sin(angle)
+        dx = 0.0
+        dy = 0.0
+        dz = 0.0
+        # Subtle swept-back silk hair strand flutes converging toward the back
+        flute = math.cos(angle * 11.0 + 0.3) * 0.0018 + math.sin(angle * 17.0) * 0.0009
+        t_back = max(0.0, (-ca + 0.25) / 1.25)
+        dx += ca * flute * (0.45 + 0.55 * t_back)
+        dz += sa * flute * (0.45 + 0.55 * t_back)
+        # Keep the front hairline cleanly tucked behind the brow/headband while letting
+        # the hair sweep down naturally behind the ears to the nape
+        if ca > 0.15:
+            front_t = min(1.0, (ca - 0.15) / 0.85)
+            # Lift front lower edge above forehead (gy >= 0.218)
+            min_y = 0.196 + 0.025 * (front_t ** 0.85)
+            if gy < min_y:
+                dy += (min_y - gy) * 0.92
+            # Tuck slightly inward under the front of the headband
+            dx -= 0.0025 * front_t * max(0.0, 1.0 - (gy - 0.218) / 0.045)
+        # Subtle occipital volume pull toward the ponytail tie (-0.105, 0.215, 0.0)
+        if ca < -0.35 and 0.165 < gy < 0.245:
+            pull_t = math.sin(((gy - 0.165) / 0.080) * math.pi) * ((-ca - 0.35) / 0.65)
+            dx -= 0.0055 * pull_t
+        return (gx + dx, gy + dy, gz + dz)
+
+    hair_cap_ctrl = [
+        {"y": 0.135, "rx": 0.095, "rz": 0.072, "x_off": -0.015},  # lower nape hairline
+        {"y": 0.168, "rx": 0.106, "rz": 0.084, "x_off": -0.010},  # back of skull / behind ears
+        {"y": 0.200, "rx": 0.110, "rz": 0.088, "x_off": -0.006},  # mid cranium / occipital swell
+        {"y": 0.222, "rx": 0.107, "rz": 0.086, "x_off": -0.005},  # tucked neatly beneath headband
+        {"y": 0.244, "rx": 0.099, "rz": 0.082, "x_off": -0.006},  # emerging cleanly above headband
+        {"y": 0.266, "rx": 0.079, "rz": 0.066, "x_off": -0.009},  # upper pulled-back crown
+        {"y": 0.281, "rx": 0.040, "rz": 0.034, "x_off": -0.011},  # rounded crown apex
     ]
-    pb.add_loft(hb_ctrl, sides=20, mat_name="Sash", smooth=True, cap_smooth=False)
+    pb.add_loft(
+        subdivide_rings(hair_cap_ctrl, 1),
+        sides=22,
+        mat_name="Hair",
+        smooth=True,
+        mod_fn=hair_cap_sculpt,
+    )
+
+    # Smooth swept-back hair gather converging from the crown & nape into (-0.105, 0.215, 0.0)
+    pb.add_loft([
+        {"y": -0.032, "rx": 0.042, "rz": 0.056, "x_off":  0.000},
+        {"y": -0.012, "rx": 0.034, "rz": 0.044, "x_off":  0.002},
+        {"y":  0.010, "rx": 0.025, "rz": 0.030, "x_off":  0.002},
+        {"y":  0.024, "rx": 0.020, "rz": 0.021, "x_off":  0.000},
+    ], sides=14, mat_name="Hair", offset=(-0.086, 0.216, 0.0), rot_deg=(0.0, 0.0, 86.0), smooth=True)
+
+    # Thin natural cloth headband (Sash) wrapping cleanly over forehead/hairline
+    hb_ctrl = [
+        {"y": 0.218, "rx": 0.112, "rz": 0.092, "x_off": -0.001},
+        {"y": 0.231, "rx": 0.111, "rz": 0.091, "x_off": -0.003},
+        {"y": 0.244, "rx": 0.103, "rz": 0.085, "x_off": -0.005},
+    ]
+    pb.add_loft(hb_ctrl, sides=22, mat_name="Sash", smooth=True, cap_smooth=False)
 
     # Slim realistic rear headband knot & tails trailing -X
     pb.add_box(
         (0.016, 0.020, 0.026), "Sash",
-        offset=(-0.105, 0.230, 0.0), smooth=True, bevel=0.004,
+        offset=(-0.109, 0.232, 0.0), smooth=True, bevel=0.004,
     )
     pb.add_ribbon([
-        {"y": 0.230, "x": -0.107, "z": 0.008, "half_w": 0.011, "half_t": 0.004},
-        {"y": 0.200, "x": -0.154, "z": 0.022, "half_w": 0.013, "half_t": 0.004},
-        {"y": 0.156, "x": -0.192, "z": 0.032, "half_w": 0.010, "half_t": 0.003},
+        {"y": 0.232, "x": -0.111, "z": 0.008, "half_w": 0.011, "half_t": 0.004},
+        {"y": 0.202, "x": -0.158, "z": 0.024, "half_w": 0.013, "half_t": 0.004},
+        {"y": 0.158, "x": -0.196, "z": 0.036, "half_w": 0.010, "half_t": 0.003},
     ], mat_name="Sash", smooth=True, subdivisions=1, cross_points=6)
     pb.add_ribbon([
-        {"y": 0.226, "x": -0.107, "z": -0.008, "half_w": 0.010, "half_t": 0.004},
-        {"y": 0.190, "x": -0.146, "z": -0.020, "half_w": 0.012, "half_t": 0.0035},
-        {"y": 0.141, "x": -0.178, "z": -0.028, "half_w": 0.009, "half_t": 0.003},
+        {"y": 0.228, "x": -0.111, "z": -0.008, "half_w": 0.010, "half_t": 0.004},
+        {"y": 0.192, "x": -0.150, "z": -0.022, "half_w": 0.012, "half_t": 0.0035},
+        {"y": 0.143, "x": -0.182, "z": -0.032, "half_w": 0.009, "half_t": 0.003},
     ], mat_name="Sash", smooth=True, subdivisions=1, cross_points=6)
+    return pb
+
+
+def _sweep_hair_strand(
+    pb: PartBuilder,
+    ctrl_points: list,
+    sides: int,
+    mat_name: str,
+    subdivisions: int = 3,
+    flutes: int = 8,
+    flute_amp: float = 0.09,
+    cap_start: bool = True,
+    cap_end: bool = True,
+) -> None:
+    """
+    Sweep a sculpted, fluted elliptical hair strand along a 3D Catmull-Rom curve.
+    Each dict in ctrl_points has: x, y, z, rx (vertical half-thickness), rz (width half-thickness).
+    """
+    pts = subdivide_dict_curve(ctrl_points, ("x", "y", "z", "rx", "rz"), subdivisions)
+    n_pts = len(pts)
+    if n_pts < 2:
+        return
+    mi = pb.mat_idx(mat_name)
+    centers = [Vector((p["x"], p["y"], p["z"])) for p in pts]
+    rings = []
+
+    for i in range(n_pts):
+        if i == 0:
+            tangent = (centers[1] - centers[0]).normalized()
+        elif i == n_pts - 1:
+            tangent = (centers[-1] - centers[-2]).normalized()
+        else:
+            tangent = (centers[i + 1] - centers[i - 1]).normalized()
+        if tangent.length < 1e-6:
+            tangent = Vector((-1.0, 0.0, 0.0))
+
+        # Keep Z axis as lateral width direction so the ponytail stays nicely oriented
+        width_dir = Vector((0.0, 0.0, 1.0))
+        thick_dir = width_dir.cross(tangent).normalized()
+        if thick_dir.length < 1e-6:
+            thick_dir = Vector((0.0, 1.0, 0.0))
+        width_dir = tangent.cross(thick_dir).normalized()
+
+        rx = max(0.001, pts[i]["rx"])
+        rz = max(0.001, pts[i]["rz"])
+        t = i / float(max(1, n_pts - 1))
+        # Subtle hair-strand flutes fade near the tie and sharpen toward the flowing end
+        f_env = flute_amp * (0.45 + 0.55 * math.sin(t * math.pi * 0.85))
+        c = centers[i]
+        rv = []
+        for s in range(sides):
+            a = (s / sides) * math.tau
+            flute = 1.0 + math.cos(a * flutes) * f_env + math.sin(a * (flutes + 3) + t * 2.5) * (f_env * 0.25)
+            local = thick_dir * (math.cos(a) * rx * flute) + width_dir * (math.sin(a) * rz * flute)
+            rv.append(pb.bm.verts.new(pb._transform_pt(c + local)))
+        rings.append(rv)
+
+    for i in range(n_pts - 1):
+        r0, r1 = rings[i], rings[i + 1]
+        for s in range(sides):
+            sn = (s + 1) % sides
+            try:
+                f = pb.bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+                f.material_index = mi
+                f.smooth = True
+            except ValueError:
+                pass
+    if cap_start:
+        try:
+            f0 = pb.bm.faces.new(list(reversed(rings[0])))
+            f0.material_index = mi
+            f0.smooth = True
+        except ValueError:
+            pass
+    if cap_end:
+        try:
+            f1 = pb.bm.faces.new(rings[-1])
+            f1.material_index = mi
+            f1.smooth = True
+        except ValueError:
+            pass
+
+
+def build_ponytail_upper() -> PartBuilder:
+    """
+    Upper articulated ponytail segment.
+    Origin (0, 0, 0) attaches at (-0.105, 0.215, 0.0) on HeadMesh.
+    Flows smoothly backward (-X) and gently downward (-Y) to (-0.18, -0.06, 0.0).
+    """
+    pb = PartBuilder("PonytailUpperMesh")
+
+    # Neat cloth hair-tie wrap (Sash) right at (0, 0, 0), radius ~0.022m
+    pb.add_loft([
+        {"y": -0.014, "rx": 0.021, "rz": 0.022},
+        {"y": -0.005, "rx": 0.0235, "rz": 0.0245},
+        {"y":  0.005, "rx": 0.0235, "rz": 0.0245},
+        {"y":  0.014, "rx": 0.021, "rz": 0.022},
+    ], sides=16, mat_name="Sash", offset=(0.0, 0.0, 0.0), rot_deg=(0.0, 0.0, 72.0), smooth=True, cap_smooth=False)
+
+    # Full, sleek, tapered sculpted ponytail strand flaring slightly past the tie then tapering to 0.024m
+    _sweep_hair_strand(
+        pb,
+        [
+            {"x":  0.008, "y":  0.003, "z": 0.0, "rx": 0.018, "rz": 0.019},
+            {"x": -0.015, "y": -0.004, "z": 0.0, "rx": 0.023, "rz": 0.026},
+            {"x": -0.058, "y": -0.014, "z": 0.0, "rx": 0.032, "rz": 0.037},
+            {"x": -0.108, "y": -0.030, "z": 0.0, "rx": 0.030, "rz": 0.035},
+            {"x": -0.150, "y": -0.047, "z": 0.0, "rx": 0.026, "rz": 0.029},
+            {"x": -0.180, "y": -0.060, "z": 0.0, "rx": 0.023, "rz": 0.024},
+        ],
+        sides=16,
+        mat_name="Hair",
+        subdivisions=3,
+        flutes=9,
+        flute_amp=0.10,
+    )
+    return pb
+
+
+def build_ponytail_lower() -> PartBuilder:
+    """
+    Lower articulated ponytail segment.
+    Origin (0, 0, 0) attaches at (-0.18, -0.06, 0.0) on PonytailUpperMesh.
+    Continues seamlessly from radius ~0.024m down/back to a sharp sleek tip at (-0.16, -0.17, 0.0).
+    """
+    pb = PartBuilder("PonytailLowerMesh")
+
+    # Main tapered flowing strand seamlessly matching PonytailUpperMesh tip
+    _sweep_hair_strand(
+        pb,
+        [
+            {"x":  0.012, "y":  0.006, "z": 0.0, "rx": 0.023, "rz": 0.024},
+            {"x": -0.018, "y": -0.010, "z": 0.0, "rx": 0.022, "rz": 0.024},
+            {"x": -0.060, "y": -0.042, "z": 0.0, "rx": 0.019, "rz": 0.021},
+            {"x": -0.105, "y": -0.088, "z": 0.0, "rx": 0.013, "rz": 0.014},
+            {"x": -0.140, "y": -0.136, "z": 0.0, "rx": 0.006, "rz": 0.0065},
+            {"x": -0.160, "y": -0.170, "z": 0.0, "rx": 0.0018, "rz": 0.0018},
+        ],
+        sides=14,
+        mat_name="Hair",
+        subdivisions=3,
+        flutes=8,
+        flute_amp=0.11,
+    )
+
+    # Two subtle flanking wispy hair tip locks for a natural layered silhouette
+    for side in (-1.0, 1.0):
+        _sweep_hair_strand(
+            pb,
+            [
+                {"x": -0.040, "y": -0.026, "z": side * 0.011, "rx": 0.010, "rz": 0.009},
+                {"x": -0.088, "y": -0.072, "z": side * 0.016, "rx": 0.007, "rz": 0.0065},
+                {"x": -0.128, "y": -0.124, "z": side * 0.012, "rx": 0.0035, "rz": 0.003},
+                {"x": -0.148, "y": -0.156, "z": side * 0.008, "rx": 0.0012, "rz": 0.0012},
+            ],
+            sides=8,
+            mat_name="Hair",
+            subdivisions=2,
+            flutes=5,
+            flute_amp=0.07,
+        )
     return pb
 
 
@@ -1327,6 +1541,8 @@ def build_monk_parts() -> list:
         build_sash_tail_b(),
         build_torso(),
         build_head(),
+        build_ponytail_upper(),
+        build_ponytail_lower(),
         left_upper,
         left_forearm,
         right_upper,
